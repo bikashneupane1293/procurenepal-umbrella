@@ -563,6 +563,7 @@ model BoqItem {
   rate        Decimal? @db.Decimal(15, 2)
   amount      Decimal? @db.Decimal(18, 2)
   isHeading   Boolean  @default(false)
+  isProvisionalSum Boolean @default(false)
   notes       String?
   createdAt   DateTime @default(now())
 

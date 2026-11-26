@@ -41,6 +41,7 @@ export class BoqItemDto {
   @IsOptional() @IsNumber() @Min(0) rate?: number | null;
   @IsOptional() @IsNumber() @Min(0) amount?: number | null;
   @IsOptional() @IsBoolean() isHeading?: boolean;
+  @IsOptional() @IsBoolean() isProvisionalSum?: boolean;
   @IsOptional() @IsString() @MaxLength(1000) notes?: string | null;
 }
 export class SaveBoqDto {

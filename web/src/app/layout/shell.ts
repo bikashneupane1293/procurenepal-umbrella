@@ -43,7 +43,9 @@ const OPEN_KEY = 'pn.menu.open';
                     <a class="item sub" [routerLink]="m.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Overview & templates</a>
                   }
                   @for (i of m.items; track i.id) {
-                    @if (!access.canItem(i.id)) {
+                    @if (i.superAdminOnly && user?.role !== 'SUPER_ADMIN') {
+                      <!-- Super Admin only -->
+                    } @else if (!access.canItem(i.id)) {
                       <!-- switched off for this workspace -->
                     } @else if (i.status === 'built') {
                       <a class="item sub" [routerLink]="i.route" routerLinkActive="active">{{ i.label }}</a>

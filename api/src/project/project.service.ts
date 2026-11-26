@@ -219,7 +219,7 @@ export class ProjectService {
         tenantId, projectId, sortOrder: ++order,
         itemNo: it.itemNo?.trim() || null, section: it.section?.trim() || null, description: it.description.trim(),
         unit: it.unit?.trim() || null, quantity: heading ? null : q, rate: heading ? null : r, amount,
-        isHeading: heading, notes: it.notes?.trim() || null,
+        isHeading: heading, isProvisionalSum: heading ? false : !!it.isProvisionalSum, notes: it.notes?.trim() || null,
       };
     });
     if (mode === 'replace') await this.prisma.boqItem.deleteMany({ where: { tenantId, projectId } });

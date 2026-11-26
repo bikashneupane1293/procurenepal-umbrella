@@ -182,15 +182,21 @@ export class ErpFlowService {
     const earlier = all.filter((r) => r.id !== exclude && COUNTED.includes(r.status) && before(r))
       .sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)));
     const prev = new Map<string, number>();
+    const prevAmount = new Map<string, number>(); // provisional-sum items — amount already paid, not a quantity
     const r3 = (x: number) => Math.round(x * 1000) / 1000; // measurement-book quantities have 3 decimals
-    for (const r of earlier) for (const l of r.lines ?? []) prev.set(l.boqItem, r3((prev.get(l.boqItem) ?? 0) + num(l.qty)));
+    for (const r of earlier) for (const l of r.lines ?? []) {
+      if (l.isPS) prevAmount.set(l.boqItem, r2((prevAmount.get(l.boqItem) ?? 0) + num(l.amount)));
+      else prev.set(l.boqItem, r3((prev.get(l.boqItem) ?? 0) + num(l.qty)));
+    }
     const lim = await this.erp.limited(user);
     return {
       project: { id: p.id, code: p.code, name: p.name, client: p.client, contractNo: p.contractNo, location: p.location, contractAmount: lim ? null : num(p.contractAmount) || null,
         contractor: (await this.db.company.findFirst({ where: { id: p.companyId, tenantId: t } }))?.name ?? '' },
       items: items.map((b) => ({
         id: b.id, itemNo: b.itemNo ?? '', section: b.section ?? '', description: b.description, unit: b.unit ?? '', isHeading: !!b.isHeading,
+        isProvisionalSum: !!b.isProvisionalSum,
         quantity: b.isHeading ? null : num(b.quantity), rate: b.isHeading || lim ? null : num(b.rate), prevQty: b.isHeading ? null : prev.get(b.id) ?? 0,
+        prevAmount: b.isProvisionalSum && !lim ? prevAmount.get(b.id) ?? 0 : null,
       })),
       previousBills: earlier.map((r) => ({ id: r.id, number: r.number, ipcNo: r.data.ipcNo ?? '', date: r.data.date, status: r.status })),
       draftsNotCounted: all.filter((r) => r.id !== exclude && !COUNTED.includes(r.status)).length,

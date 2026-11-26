@@ -13,6 +13,8 @@ export interface MenuItem {
   links?: string[];
   /** same access as another item (a second screen for the same data, e.g. phone fuel entry) */
   sameAccessAs?: string;
+  /** hidden from every workspace user except the one platform Super Admin */
+  superAdminOnly?: boolean;
 }
 export interface MenuModule {
   key: string;
@@ -43,10 +45,9 @@ export const MENU: MenuModule[] = [
       { id: 'bolpatra.certificates', label: 'Certificates', route: '/certificates', status: 'built' },
       { id: 'bolpatra.tenders', label: 'Tenders', route: '/tenders', status: 'built' },
       { id: 'bolpatra.calendar', label: 'Bid Deadline Calendar', route: '/bid-calendar', status: 'built', sameAccessAs: 'bolpatra.tenders', about: 'Bid deadlines by month in BS and AD, with countdowns.' },
-      { id: 'bolpatra.pdf-reader', label: 'Bid Document Reader', route: '/pdf-reader', status: 'built', sameAccessAs: 'bolpatra.tenders', about: 'Read a bidding document page by page with search, clause outline and extracted tables.' },
       { id: 'bolpatra.qualification', label: 'Qualification', route: '/qualification', status: 'built' },
       { id: 'bolpatra.reports', label: 'Reports', route: '/reports', status: 'built', links: ['bolpatra.tenders', 'bolpatra.qualification', 'bolpatra.bid-info'] },
-      { id: 'bolpatra.references', label: 'External References (PPMO / NRB)', route: '/references', status: 'built' },
+      { id: 'bolpatra.references', label: 'External References (PPMO / NRB)', route: '/references', status: 'built', superAdminOnly: true },
       erp('bolpatra.litigation', 'Litigation History', 'Pending and resolved court / arbitration cases, per company — part of the bidder profile.'),
       erp('bolpatra.bidder-profile', 'Bidder Profile', 'One place for a company\'s whole qualification picture — staff, equipment, financials and litigation.', ['hr.employees', 'fleet.vehicles', 'bank.assets', 'bolpatra.litigation']),
     ],
@@ -108,7 +109,7 @@ export const MENU: MenuModule[] = [
       erp('project.petty', 'Petty Contractor Management', 'Petty contractors, work orders and bills.', ['project.boq', 'bank.finance']),
       erp('project.petty-inventory', 'Petty Contractor Inventory', 'Materials issued to petty contractors.', ['project.petty', 'proc.site-warehouse']),
       erp('project.site-warehouse', 'Site Warehouse Management', 'Integrated with Procurement — the same site warehouses and stock.', ['proc.site-warehouse']),
-      erp('project.norms', 'Norms Ratio Management', 'Material and labour norms per BOQ item (DoR / DUDBC norms).', ['project.boq', 'project.material-plan']),
+      { ...erp('project.norms', 'Norms Ratio Management', 'Material and labour norms per BOQ item (DoR / DUDBC norms).', ['project.boq', 'project.material-plan']), superAdminOnly: true },
     ],
   },
   {

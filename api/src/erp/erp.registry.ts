@@ -29,7 +29,7 @@ export interface EntityDef {
   help?: string;
 }
 export interface TabDef { kind: 'entity' | 'report' | 'csv'; entity?: string; report?: string; title: string; params?: { k: string; label: string; ref?: string; type?: 'date'; req?: boolean }[] }
-export interface MenuDef { id: string; title: string; about: string; tabs: TabDef[] }
+export interface MenuDef { id: string; title: string; about: string; tabs: TabDef[]; superAdminOnly?: boolean }
 
 const f = (k: string, label: string, type: FieldType = 'text', o: Partial<FieldDef> = {}): FieldDef => ({ k, label, type, ...o });
 const L = { list: true };
@@ -346,7 +346,7 @@ export const MENUS: MenuDef[] = [
   { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders and bills.', tabs: [E('project.petty'), E('project.workorder'), E('project.pettybill')] },
   { id: 'project.petty-inventory', title: 'Petty Contractor Inventory', about: 'Materials issued to petty contractors from the site warehouse.', tabs: [E('project.petty-issue'), P('petty-materials', 'Issued per contractor')] },
   { id: 'project.site-warehouse', title: 'Site Warehouse Management', about: 'The same warehouses and stock as Procurement & Inventory.', tabs: stockTabs },
-  { id: 'project.norms', title: 'Norms Ratio Management', about: 'Material and labour norms per work item.', tabs: [E('project.norm')] },
+  { id: 'project.norms', title: 'Norms Ratio Management', about: 'Material and labour norms per work item.', tabs: [E('project.norm')], superAdminOnly: true },
   { id: 'bank.loans', title: 'Loan Management and Amortization', about: 'Loans, repayments and the amortization schedule.', tabs: [E('bank.loan'), P('amortization', 'Amortization schedule', [{ k: 'loan', label: 'Loan', ref: 'bank.loan', req: true }])] },
   { id: 'bank.lc', title: 'LC Management — at Sight, Discounted, Usance', about: 'Letters of credit with margin, expiry and payment due dates.', tabs: [E('bank.lc')] },
   { id: 'bank.finance', title: 'Finance Dashboard', about: 'Guarantees, loans, LCs, payables and assets at a glance.', tabs: [P('finance', 'Finance dashboard')] },

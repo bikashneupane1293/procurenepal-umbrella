@@ -66,6 +66,9 @@ export class ErpService {
     if (!d) throw new NotFoundException(`Unknown register "${key}"`);
     await this.need(user, this.modulesForEntity(key), d.title);
     await this.needPage(user, (ids) => MENUS.some((m) => ids.includes(m.id) && m.tabs.some((t) => t.entity === key)), d.title);
+    if (MENUS.some((m) => m.superAdminOnly && m.tabs.some((t) => t.entity === key)) && user.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException(`${d.title} is only available to the platform Super Admin.`);
+    }
     return d;
   }
   async needReport(user: ErpUser, name: string) {
@@ -77,6 +80,7 @@ export class ErpService {
   async menu(user: ErpUser, id: string) {
     const m = menuDef(id);
     if (!m) throw new NotFoundException('Unknown menu item');
+    if (m.superAdminOnly && user.role !== 'SUPER_ADMIN') throw new ForbiddenException(`${m.title} is only available to the platform Super Admin.`);
     await this.need(user, new Set([moduleOf(id)!]), m.title);
     await this.needPage(user, (ids) => ids.includes(id), m.title);
     // Task 5 follow-up: the sidebar hides a switched-off item, and this closes the same
@@ -279,7 +283,12 @@ export class ErpService {
     const cols = def.lines?.cols ?? [];
     if (cols.some((c) => c.k === 'amount' && c.calc)) {
       let sub = 0;
-      for (const l of lines ?? []) { l.amount = l.rate != null && l.qty != null ? r2(Math.round(l.qty * 1000) * Math.round(l.rate * 100) / 100000) : null; sub += num(l.amount); }
+      for (const l of lines ?? []) {
+        // a provisional-sum line (Task 19 follow-up): the amount was entered directly and must not
+        // be overwritten by qty × rate here — see the project.progress validate() block above.
+        if (l.isPS) { l.amount = r2(num(l.amount)); sub += l.amount; continue; }
+        l.amount = l.rate != null && l.qty != null ? r2(Math.round(l.qty * 1000) * Math.round(l.rate * 100) / 100000) : null; sub += num(l.amount);
+      }
       data.subTotal = r2(sub);
       if (def.fields.some((f) => f.k === 'vatPct')) { data.vat = r2(sub * num(data.vatPct) / 100); return r2(sub + data.vat); }
       return r2(sub);
@@ -388,8 +397,12 @@ export class ErpService {
     if (key === 'fleet.movement' && d.to && d.to < d.from) throw new BadRequestException('"To" is before "From"');
     if (key === 'project.activity' && d.plannedEnd < d.plannedStart) throw new BadRequestException('Planned finish is before planned start');
     if (key === 'project.progress') {
-      // running bill: one line per BOQ item, rate always the BOQ rate (never typed)
+      // running bill: one line per BOQ item, rate always the BOQ rate (never typed).
+      // A provisional-sum item (paid at actual cost) is entered by amount instead: the value typed
+      // into the quantity box is taken as the amount, qty/rate are zeroed, and totals() (below)
+      // keeps the typed amount instead of recomputing qty × rate.
       const seen = new Set<string>();
+      const entered = new Map<any, number>(); // line -> the value the user actually typed, before PS reinterpretation
       for (const l of m.lines ?? []) {
         const b = ex('boq', l.boqItem);
         const name = m.maps.get('boq')?.get(l.boqItem)?.label ?? 'A BOQ item';
@@ -397,10 +410,12 @@ export class ErpService {
         if (b.isHeading) throw new BadRequestException(`${name} is a heading, not a work item`);
         if (seen.has(l.boqItem)) throw new BadRequestException(`${name} appears twice in this bill — enter it once`);
         seen.add(l.boqItem);
-        l.rate = b.rate;
+        entered.set(l, num(l.qty));
+        if (b.isProvisionalSum) { l.isPS = true; l.amount = r2(num(l.qty)); l.qty = 0; l.rate = null; }
+        else { l.rate = b.rate; }
       }
-      if (m.lines) m.lines.splice(0, m.lines.length, ...m.lines.filter((l) => num(l.qty) !== 0 || l.remarks));
-      if (!(m.lines ?? []).length) throw new BadRequestException('Enter a quantity for at least one BOQ item');
+      if (m.lines) m.lines.splice(0, m.lines.length, ...m.lines.filter((l) => (entered.get(l) ?? num(l.qty)) !== 0 || l.remarks));
+      if (!(m.lines ?? []).length) throw new BadRequestException('Enter a quantity (or, for a provisional-sum item, an amount) for at least one BOQ item');
       if (d.ipcNo == null) {
         const n = (await this.raw(tenantId, key)).filter((r) => r.data.project === d.project && r.id !== cur?.id).length + 1;
         d.ipcNo = `IPC-${String(n).padStart(2, '0')}`;

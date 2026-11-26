@@ -18,7 +18,7 @@ const NUM_KEYS = ['contractAmount', 'contractPeriodMonths', 'defectLiabilityMont
 const TEXT_KEYS = ['code', 'name', 'client', 'location', 'contractNo', 'projectType', 'projectManager', 'clientEngineer', 'notes'];
 const G_TYPE: Record<string, string> = { BID_SECURITY: 'Bid security', PERFORMANCE: 'Performance', ADVANCE_PAYMENT: 'Advance payment', RETENTION: 'Retention money', CUSTOMS: 'Customs', OTHER: 'Other' };
 
-interface BoqRow { itemNo: string; description: string; unit: string; quantity: number | null; rate: number | null; section: string; isHeading: boolean; }
+interface BoqRow { itemNo: string; description: string; unit: string; quantity: number | null; rate: number | null; section: string; isHeading: boolean; isProvisionalSum: boolean; }
 
 @Component({
   selector: 'app-project-detail',
@@ -144,7 +144,7 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
 
           @if (editing()) {
             <div class="table-wrap"><table class="boq edit">
-              <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Amount</th><th></th></tr></thead>
+              <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Amount</th><th title="Provisional sum — paid at actual cost in running bills, not quantity × rate">PS</th><th></th></tr></thead>
               <tbody>
                 @for (r of rows; track $index; let i = $index) {
                   <tr [class.head]="!r.quantity && !r.rate">
@@ -154,6 +154,7 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
                     <td><input type="number" min="0" step="0.001" [name]="'q' + i" [(ngModel)]="r.quantity" class="right" /></td>
                     <td><input type="number" min="0" step="0.01" [name]="'r' + i" [(ngModel)]="r.rate" class="right" /></td>
                     <td class="num">{{ amt(r) != null ? (amt(r) | number: '1.2-2') : '' }}</td>
+                    <td class="center"><input type="checkbox" [name]="'ps' + i" [(ngModel)]="r.isProvisionalSum" title="Provisional sum item" /></td>
                     <td><button class="btn danger small" type="button" (click)="rows.splice(i, 1)">🗑️</button></td>
                   </tr>
                 }
@@ -163,7 +164,7 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
               <button class="btn light" type="button" (click)="addRow()">+ Add line</button>
               <button class="btn" type="button" (click)="saveRows()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save BOQ' }}</button>
               <button class="btn light" type="button" (click)="editing.set(false)">Cancel</button>
-              <span class="help">Total {{ editTotal() | number: '1.2-2' }} · leave quantity and rate empty for a heading</span>
+              <span class="help">Total {{ editTotal() | number: '1.2-2' }} · leave quantity and rate empty for a heading · tick <strong>PS</strong> for a provisional-sum item (paid at actual cost, entered by amount in running bills)</span>
             </div>
           } @else {
             <div class="table-wrap"><table class="boq">
@@ -171,7 +172,7 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
               <tbody>
                 @for (r of boq(); track r.id) {
                   <tr [class.head]="r.isHeading">
-                    <td>{{ r.itemNo }}</td><td>{{ r.description }}</td><td>{{ r.unit }}</td>
+                    <td>{{ r.itemNo }}</td><td>{{ r.description }}{{ r.isProvisionalSum ? ' (PS)' : '' }}</td><td>{{ r.unit }}</td>
                     <td class="num">{{ r.quantity != null ? (num(r.quantity) | number: '1.0-3') : '' }}</td>
                     <td class="num">{{ r.rate != null ? (num(r.rate) | number: '1.2-2') : '' }}</td>
                     <td class="num">{{ r.amount != null ? (num(r.amount) | number: '1.2-2') : '' }}</td>
@@ -402,17 +403,17 @@ export class ProjectDetailPage {
 
   // ---------- BOQ ----------
   startEdit() {
-    this.rows = this.boq().map((r) => ({ itemNo: r.itemNo ?? '', description: r.description, unit: r.unit ?? '', quantity: r.quantity == null ? null : Number(r.quantity), rate: r.rate == null ? null : Number(r.rate), section: r.section ?? '', isHeading: r.isHeading }));
+    this.rows = this.boq().map((r) => ({ itemNo: r.itemNo ?? '', description: r.description, unit: r.unit ?? '', quantity: r.quantity == null ? null : Number(r.quantity), rate: r.rate == null ? null : Number(r.rate), section: r.section ?? '', isHeading: r.isHeading, isProvisionalSum: !!r.isProvisionalSum }));
     if (!this.rows.length) this.addRow();
     this.boqMsg.set('');
     this.boqError.set('');
     this.editing.set(true);
   }
-  addRow() { this.rows.push({ itemNo: '', description: '', unit: '', quantity: null, rate: null, section: '', isHeading: false }); }
+  addRow() { this.rows.push({ itemNo: '', description: '', unit: '', quantity: null, rate: null, section: '', isHeading: false, isProvisionalSum: false }); }
   private toItem(r: BoqRow) {
     const q = r.quantity === null || (r.quantity as any) === '' ? null : Number(r.quantity);
     const rt = r.rate === null || (r.rate as any) === '' ? null : Number(r.rate);
-    const it: any = { description: String(r.description).trim(), isHeading: q === null && rt === null };
+    const it: any = { description: String(r.description).trim(), isHeading: q === null && rt === null, isProvisionalSum: !!r.isProvisionalSum };
     if (String(r.itemNo).trim()) it.itemNo = String(r.itemNo).trim();
     if (String(r.unit).trim()) it.unit = String(r.unit).trim();
     if (q !== null) it.quantity = q;

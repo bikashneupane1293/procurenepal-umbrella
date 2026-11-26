@@ -6,7 +6,7 @@ import { adToBs } from '../core/nepali-date';
 import type { BillItem } from '../core/running-bill-excel';
 
 const loadExcel = () => import('../core/running-bill-excel');
-type Item = BillItem & { section: string };
+type Item = BillItem & { section: string; isProvisionalSum: boolean; prevAmount: number | null };
 type Entry = { qty: number | null; remarks: string };
 export interface SheetInfo { nextIpcNo: string; project: any }
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -54,7 +54,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
         <thead>
           <tr><th>Item</th><th class="desc">Description</th><th>Unit</th><th class="num">BOQ qty</th>
             @if (money()) { <th class="num">Rate (BOQ)</th> }
-            <th class="num">Previous qty</th><th class="num in">This bill qty</th><th class="num in">Up-to-date qty</th>
+            <th class="num">Previous qty / amount</th><th class="num in">This bill qty / amount</th><th class="num in">Up-to-date qty / amount</th>
             @if (money()) { <th class="num">This bill amount</th><th class="num">Up-to-date amount</th> }
             <th class="num">Balance qty</th><th class="in">Remarks</th>@if (mode() === 'line') { <th></th> }</tr>
         </thead>
@@ -63,26 +63,37 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
             @if (it.isHeading) {
               <tr class="head"><td>{{ it.itemNo }}</td><td [attr.colspan]="money() ? 11 : 8">{{ it.description }}</td></tr>
             } @else {
-              <tr [class]="tone(it)">
+              <tr [class]="tone(it)" [class.ps]="it.isProvisionalSum">
                 <td>{{ it.itemNo }}</td>
-                <td class="desc" [title]="it.description">{{ short(it.description) }}</td>
+                <td class="desc" [title]="it.description">{{ short(it.description) }}{{ it.isProvisionalSum ? ' (PS)' : '' }}</td>
                 <td>{{ it.unit }}</td>
-                <td class="num">{{ it.quantity | number: '1.0-3' }}</td>
-                @if (money()) { <td class="num ro" title="BOQ rate — cannot be changed here">{{ it.rate | number: '1.2-2' }}</td> }
-                <td class="num">{{ it.prevQty | number: '1.0-3' }}</td>
-                <td class="num in">
-                  @if (byUtd()) { {{ e(it).qty ?? 0 | number: '1.0-3' }} }
-                  @else { <input type="number" step="any" class="q" [value]="e(it).qty ?? ''" (input)="setQty(it, $any($event.target).value)" [attr.aria-label]="'This bill quantity ' + it.itemNo" /> }
-                </td>
-                <td class="num in">
-                  @if (byUtd()) { <input type="number" step="any" class="q" [value]="utdText(it)" (input)="setUtd(it, $any($event.target).value)" [attr.aria-label]="'Up-to-date quantity ' + it.itemNo" /> }
-                  @else { {{ utd(it) | number: '1.0-3' }} }
-                </td>
-                @if (money()) {
-                  <td class="num">{{ (e(it).qty ?? 0) * (it.rate ?? 0) | number: '1.2-2' }}</td>
-                  <td class="num">{{ utd(it) * (it.rate ?? 0) | number: '1.2-2' }}</td>
+                <td class="num">{{ it.isProvisionalSum ? 'PS' : (it.quantity | number: '1.0-3') }}</td>
+                @if (money()) { <td class="num ro" title="BOQ rate — cannot be changed here">{{ it.isProvisionalSum ? 'actual cost' : (it.rate | number: '1.2-2') }}</td> }
+                @if (it.isProvisionalSum) {
+                  <td class="num">{{ it.prevAmount ?? 0 | number: '1.2-2' }}</td>
+                  <td class="num in"><input type="number" step="any" class="q" [value]="e(it).qty ?? ''" (input)="setQty(it, $any($event.target).value)" [attr.aria-label]="'This bill amount ' + it.itemNo" /></td>
+                  <td class="num in">{{ (it.prevAmount ?? 0) + (e(it).qty ?? 0) | number: '1.2-2' }}</td>
+                  @if (money()) {
+                    <td class="num">{{ e(it).qty ?? 0 | number: '1.2-2' }}</td>
+                    <td class="num">{{ (it.prevAmount ?? 0) + (e(it).qty ?? 0) | number: '1.2-2' }}</td>
+                  }
+                  <td class="num">—</td>
+                } @else {
+                  <td class="num">{{ it.prevQty | number: '1.0-3' }}</td>
+                  <td class="num in">
+                    @if (byUtd()) { {{ e(it).qty ?? 0 | number: '1.0-3' }} }
+                    @else { <input type="number" step="any" class="q" [value]="e(it).qty ?? ''" (input)="setQty(it, $any($event.target).value)" [attr.aria-label]="'This bill quantity ' + it.itemNo" /> }
+                  </td>
+                  <td class="num in">
+                    @if (byUtd()) { <input type="number" step="any" class="q" [value]="utdText(it)" (input)="setUtd(it, $any($event.target).value)" [attr.aria-label]="'Up-to-date quantity ' + it.itemNo" /> }
+                    @else { {{ utd(it) | number: '1.0-3' }} }
+                  </td>
+                  @if (money()) {
+                    <td class="num">{{ (e(it).qty ?? 0) * (it.rate ?? 0) | number: '1.2-2' }}</td>
+                    <td class="num">{{ utd(it) * (it.rate ?? 0) | number: '1.2-2' }}</td>
+                  }
+                  <td class="num">{{ (it.quantity ?? 0) - utd(it) | number: '1.0-3' }}</td>
                 }
-                <td class="num">{{ (it.quantity ?? 0) - utd(it) | number: '1.0-3' }}</td>
                 <td class="in"><input class="rem" [value]="e(it).remarks" (input)="setRem(it, $any($event.target).value)" [attr.aria-label]="'Remarks ' + it.itemNo" /></td>
                 @if (mode() === 'line') { <td><button type="button" class="btn danger small" (click)="drop(it)" title="Remove from this bill">🗑️</button></td> }
               </tr>
@@ -138,6 +149,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
     .sheet tr.done td:not(.in) { background: #f0fdf4; }
     .sheet tr.over td:not(.in) { background: #fef3c7; }
     .sheet tr.bad td:not(.in) { background: #fee2e2; }
+    .sheet tr.ps td:not(.in) { background: #f3f0ff; }
     .sheet input.q { width: 100px; text-align: right; padding: 5px 6px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
     .sheet input.rem { width: 160px; padding: 5px 6px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
     .sheet input:focus { outline: 2px solid #d4a017; border-color: #d4a017; }
@@ -192,8 +204,10 @@ export class BoqSheet {
   tot = computed(() => {
     let boq = 0, prev = 0, now = 0;
     for (const i of this.work()) {
+      const amt = this.entries().get(i.id)?.qty ?? 0;
+      if (i.isProvisionalSum) { boq += (i.quantity ?? 0) * (i.rate ?? 0); prev += i.prevAmount ?? 0; now += amt; continue; }
       const rate = i.rate ?? 0;
-      boq += (i.quantity ?? 0) * rate; prev += (i.prevQty ?? 0) * rate; now += (this.entries().get(i.id)?.qty ?? 0) * rate;
+      boq += (i.quantity ?? 0) * rate; prev += (i.prevQty ?? 0) * rate; now += amt * rate;
     }
     return { boq: r2(boq), prev: r2(prev), now: r2(now), utd: r2(prev + now) };
   });
@@ -216,6 +230,7 @@ export class BoqSheet {
   utd(it: Item) { return r3((it.prevQty ?? 0) + (this.e(it).qty ?? 0)); }
   utdText(it: Item) { const e = this.e(it); return e.qty === null && !(it.prevQty ?? 0) ? '' : this.utd(it); }
   tone(it: Item) {
+    if (it.isProvisionalSum) return '';
     const u = this.utd(it), q = it.quantity ?? 0;
     return u < -1e-9 ? 'bad' : q && u > q + 1e-9 ? 'over' : q && u >= q - 1e-9 ? 'done' : '';
   }
@@ -283,12 +298,15 @@ export class BoqSheet {
     arr.splice(0, arr.length, ...out);
   }
 
+  /** provisional-sum items are entered by amount directly in this sheet — the Excel round-trip is quantity-based, so PS rows are left out of it */
+  private excelItems() { return this.work().filter((i) => !i.isProvisionalSum); }
   async download() {
     const x = await loadExcel();
     const p = this.meta()?.project ?? {};
     const entry = new Map([...this.entries()].map(([k, v]) => [k, { qty: v.qty ?? 0, remarks: v.remarks }]));
     x.runningBillExcel({ project: p.name ?? '', location: p.location, client: p.client, contractor: p.contractor, contractNo: p.contractNo,
-      ipcNo: this.ipcNo(), date: this.date(), dateBs: this.date() ? adToBs(this.date()) : '', mbNo: this.mbNo() }, this.work(), entry, this.money());
+      ipcNo: this.ipcNo(), date: this.date(), dateBs: this.date() ? adToBs(this.date()) : '', mbNo: this.mbNo() }, this.excelItems(), entry, this.money());
+    if (this.work().some((i) => i.isProvisionalSum)) this.note.set('Provisional-sum items (paid by amount, not quantity) are not in this Excel file — enter them directly in this screen.');
   }
   async upload(ev: Event) {
     const inp = ev.target as HTMLInputElement;
@@ -298,9 +316,11 @@ export class BoqSheet {
     this.note.set('');
     try {
       const x = await loadExcel();
-      const r = await x.readRunningBill(f, this.work());
+      const r = await x.readRunningBill(f, this.excelItems());
       const m = new Map<string, Entry>();
       for (const [k, v] of r.entry) m.set(k, { qty: v.qty, remarks: v.remarks });
+      // keep whatever was already typed for provisional-sum items — the Excel file never carries them
+      for (const i of this.work()) if (i.isProvisionalSum) { const e = this.entries().get(i.id); if (e) m.set(i.id, e); }
       this.entries.set(m);
       this.picked.set(new Set(m.keys()));
       this.sync();
