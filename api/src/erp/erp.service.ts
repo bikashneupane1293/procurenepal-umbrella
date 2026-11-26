@@ -174,6 +174,7 @@ export class ErpService {
     if (entity === 'project.milestone') return r.status !== 'ACHIEVED' && d.targetDate && daysTo(d.targetDate) < 0 ? `Target date passed ${-daysTo(d.targetDate)} day(s) ago` : null;
     if (entity === 'bank.lc') return soon(d.dueDate ?? d.expiryDate, d.dueDate ? 'Payment due' : 'Expires', !['SETTLED', 'CANCELLED'].includes(r.status));
     if (entity === 'project.document') return soon(d.expiry, 'Expires');
+    if (entity === 'project.insurance') return soon(d.expiryDate, 'Expires', r.status === 'ACTIVE')?.replace('Expires ', 'Expired ').replace('Expired in', 'Expires in') ?? null;
     if (entity === 'proc.requisition') return ['SUBMITTED', 'APPROVED'].includes(r.status) && d.neededBy && daysTo(d.neededBy) < 0 ? 'Needed-by date has passed' : null;
     return null;
   }
@@ -206,7 +207,7 @@ export class ErpService {
     switch (f.type) {
       case 'number': case 'money': {
         const n = Number(v);
-        if (!isFinite(n) || n < 0) bad('must be a number, 0 or more');
+        if (!isFinite(n) || (n < 0 && !f.neg)) bad('must be a number, 0 or more');
         if (f.max !== undefined && n > f.max) bad(`cannot be more than ${f.max}`);
         return n;
       }
@@ -387,12 +388,25 @@ export class ErpService {
     if (key === 'fleet.movement' && d.to && d.to < d.from) throw new BadRequestException('"To" is before "From"');
     if (key === 'project.activity' && d.plannedEnd < d.plannedStart) throw new BadRequestException('Planned finish is before planned start');
     if (key === 'project.progress') {
+      // running bill: one line per BOQ item, rate always the BOQ rate (never typed)
+      const seen = new Set<string>();
       for (const l of m.lines ?? []) {
         const b = ex('boq', l.boqItem);
+        const name = m.maps.get('boq')?.get(l.boqItem)?.label ?? 'A BOQ item';
         if (b.projectId !== d.project) throw new BadRequestException('A BOQ item of another project was chosen');
+        if (b.isHeading) throw new BadRequestException(`${name} is a heading, not a work item`);
+        if (seen.has(l.boqItem)) throw new BadRequestException(`${name} appears twice in this bill — enter it once`);
+        seen.add(l.boqItem);
         l.rate = b.rate;
       }
+      if (m.lines) m.lines.splice(0, m.lines.length, ...m.lines.filter((l) => num(l.qty) !== 0 || l.remarks));
+      if (!(m.lines ?? []).length) throw new BadRequestException('Enter a quantity for at least one BOQ item');
+      if (d.ipcNo == null) {
+        const n = (await this.raw(tenantId, key)).filter((r) => r.data.project === d.project && r.id !== cur?.id).length + 1;
+        d.ipcNo = `IPC-${String(n).padStart(2, '0')}`;
+      }
     }
+    if (key === 'project.insurance' && d.expiryDate < d.startDate) throw new BadRequestException('Cover "to" date is before the "from" date');
     if (key === 'project.pettybill') {
       const gross = (m.lines ?? []).reduce((s, l) => s + r2(num(l.qty) * num(l.rate)), 0);
       d.payable = r2(gross - gross * num(d.retentionPct) / 100 - gross * num(d.tdsPct) / 100 - num(d.materialRecovery));

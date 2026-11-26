@@ -238,6 +238,9 @@ model Tender {
   updatedAt         DateTime @default(now()) @updatedAt
 
   requirements      TenderRequirement[]
+  // Task 18 — tender documents kept in file storage (Cloudflare R2) + e-GP import
+  egpId             String?
+  documents         TenderDocument[]
 
   @@unique([tenantId, ifbNumber])
   @@index([tenantId])
@@ -271,6 +274,40 @@ model StaffInvite {
 
 // Task 13 — requirements read from a tender's bidding document, one row per requirement.
 // Always shown as "needs verification" until a person confirms it.
+// Task 18 — a PDF kept for a tender (bidding document, BOQ, addendum…). The file lives in private
+// object storage (Cloudflare R2) under storageKey; this row is only its description. Files are never
+// erased: "delete" only hides the row (deletedAt), and if the tender itself is deleted the row stays
+// (tenderId becomes empty, ifbNumber keeps the reference). © Cuidado Technology Pvt. Ltd.
+model TenderDocument {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenderId    String?
+  tender      Tender?   @relation(fields: [tenderId], references: [id], onDelete: SetNull)
+  ifbNumber   String?
+  // NOTICE | BIDDING_DOCUMENT | BOQ | ADDENDUM | RESULT | OTHER
+  kind        String    @default("OTHER")
+  title       String
+  fileName    String
+  contentType String    @default("application/pdf")
+  sizeBytes   Int?
+  sha256      String?
+  pageCount   Int?
+  // empty when only a link to e-GP is kept (file storage not set up yet)
+  storageKey  String?   @unique
+  // PENDING (upload started) | READY (file stored) | LINK (e-GP link only)
+  status      String    @default("PENDING")
+  // UPLOAD | EGP
+  source      String    @default("UPLOAD")
+  sourceUrl   String?
+  uploadedBy  String?
+  deletedAt   DateTime?
+  deletedBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, tenderId])
+}
+
 model TenderRequirement {
   id                String    @id @default(uuid())
   tenantId          String

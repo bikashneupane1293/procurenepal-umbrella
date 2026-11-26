@@ -8,6 +8,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { FakePrisma } from './fake-prisma';
 import { ENTITIES, MENUS, entityDef, REPORT_MODULE } from '../src/erp/erp.registry';
 import { addNptDays, nptToday } from '../src/common/nepal-time';
+import { AlertsService } from '../src/alerts/alerts.service';
 
 process.env.JWT_ACCESS_SECRET = 'test-secret-only';
 // Nepal Time, like the ERP engine itself (UTC dates are a day behind between 00:00 and 05:45 NPT)
@@ -27,7 +28,7 @@ describe('ERP registry', () => {
     }
     expect(new Set(ENTITIES.map((e) => e.key)).size).toBe(ENTITIES.length);
     // 41 at Task 4; +1 project.daily-report (Task 5); +2 bolpatra.litigation / bolpatra.bidder-profile (Task 5c).
-    expect(MENUS).toHaveLength(45); // +1 fleet.fuel (Daily Fuel Log)
+    expect(MENUS).toHaveLength(46); // +1 fleet.fuel (Daily Fuel Log); +1 project.info (Insurance register of the Project Information page)
   });
 });
 
@@ -350,5 +351,57 @@ describe('ERP API (e2e)', () => {
     await http().get('/erp/reports/stock').set(A()).expect(200);
     expect((await http().get('/erp/csv').set(A()).expect(200)).body.map((x: any) => x.key)).not.toContain('fleet.vehicle');
     await http().put('/access/workspace-modules').set(A()).send({ modules: { fleet: true, procurement: true } }).expect(200);
+  });
+  it('running bill (IPC): whole BOQ with previous quantities, BOQ rate locked, minus corrections, IPC number; insurance policies', async () => {
+    const sheet = async (q = '') => (await http().get(`/erp/boq-sheet?projectId=${prj}${q}`).set(A()).expect(200)).body;
+    const s1 = await sheet();
+    expect(s1.items.map((i: any) => [i.itemNo, i.rate, i.prevQty])).toEqual([['1', 8000, 25], ['2', 500, 400]]); // only the SUBMITTED bill counts
+    expect(s1.draftsNotCounted).toBe(1);
+    expect(s1.nextIpcNo).toBe('IPC-03');
+    expect(s1.project.contractor).toBe('Alpha Builders');
+    expect(s1.previousBills).toHaveLength(1);
+    await http().get('/erp/boq-sheet').set(A()).expect(400);
+    await http().get(`/erp/boq-sheet?projectId=${prj}`).set(as('ownerB')).expect(404); // another workspace
+    const boq = s1.items;
+    // a typed rate is ignored — the BOQ rate is used
+    const b3 = await mk('project.progress', { data: { project: prj, date: today }, lines: [{ boqItem: boq[0].id, qty: 2, rate: 999999 }, { boqItem: boq[1].id, qty: 0 }], status: 'SUBMITTED' });
+    expect(b3.lines).toEqual([expect.objectContaining({ boqItem: boq[0].id, qty: 2, rate: 8000, amount: 16000 })]); // zero line dropped
+    expect(b3.data.ipcNo).toBe('IPC-03');
+    // a minus quantity corrects an earlier bill
+    const b4 = await mk('project.progress', { data: { project: prj, date: today, ipcNo: 'IPC-04 (correction)' }, lines: [{ boqItem: boq[0].id, qty: -5, remarks: 'over-measured in IPC-01' }], status: 'SUBMITTED' });
+    expect(b4.total).toBe(-40000);
+    expect(b4.data.ipcNo).toBe('IPC-04 (correction)');
+    expect((await sheet()).items[0].prevQty).toBe(22);
+    expect((await sheet(`&exclude=${b4.id}`)).items[0].prevQty).toBe(27); // editing IPC-04: only bills before it
+    expect((await sheet(`&exclude=${b3.id}`)).items[0].prevQty).toBe(25);
+    // rules
+    await mk('project.progress', { data: { project: prj, date: today }, lines: [{ boqItem: boq[0].id, qty: 1 }, { boqItem: boq[0].id, qty: 2 }] }, 400); // twice
+    await mk('project.progress', { data: { project: prj, date: today }, lines: [{ boqItem: boq[0].id, qty: 0 }] }, 400); // nothing entered
+    await mk('proc.product', { data: { name: 'Neg', unit: 'kg', reorderLevel: -1 } }, 400); // minus still refused elsewhere
+    const def = (await http().get('/erp/menu/project.progress').set(A()).expect(200)).body.tabs[0].def;
+    expect(def.lines.boqSheet).toBe(true);
+    expect(def.lines.cols.find((c: any) => c.k === 'rate').calc).toBe(true);
+    const sum = await rep('progress', `?project=${prj}`);
+    expect(sum.tables[0].rows[0].done).toBe(22);
+
+    // insurance policies — register of the Project Information page
+    const m = (await http().get('/erp/menu/project.info').set(A()).expect(200)).body;
+    expect(m.tabs.map((t: any) => t.entity)).toEqual(['project.insurance']);
+    const ins = m.tabs[0].def.fields.find((f: any) => f.k === 'insurer');
+    expect(ins.suggest).toContain('Shikhar Insurance Company Limited');
+    const base = { project: prj, policyType: 'CONTRACTOR_ALL_RISK', insurer: 'Shikhar Insurance Company Limited', policyNo: 'CAR-001', sumInsured: 95_886_385, startDate: inDays(-300) };
+    await mk('project.insurance', { data: { ...base, expiryDate: inDays(-301) } }, 400); // to before from
+    await mk('project.insurance', { data: { ...base, insurer: undefined, expiryDate: inDays(10) } }, 400); // insurer required
+    const pol = await mk('project.insurance', { data: { ...base, expiryDate: inDays(10) } });
+    expect(pol.status).toBe('ACTIVE');
+    expect(pol.alert).toBe('Expires in 10 day(s)');
+    await mk('project.insurance', { data: { ...base, policyNo: 'WC-9', policyType: 'WORKMEN_COMPENSATION', insurer: 'A local insurer not on the list', expiryDate: inDays(200) } });
+    const list = (await http().get(`/erp/records/project.insurance?projectId=${prj}`).set(A()).expect(200)).body;
+    expect(list.map((x: any) => x.data.policyNo).sort()).toEqual(['CAR-001', 'WC-9']);
+    const alerts = await app.get(AlertsService).forUser({ tenantId: 'A', userId: 'ownerA', role: 'OWNER' });
+    expect(alerts.find((a: any) => a.link.startsWith('/projects/'))).toMatchObject({ title: 'Insurance expires in 10 days', link: `/projects/${prj}?tab=insurance`, days: 10 });
+    await patch('project.insurance', pol.id, { status: 'RENEWED' });
+    expect((await app.get(AlertsService).forUser({ tenantId: 'A', userId: 'ownerA', role: 'OWNER' })).some((a: any) => a.link.startsWith('/projects/'))).toBe(false);
+    expect((await http().get('/erp/records/project.insurance').set(as('ownerB')).expect(200)).body).toEqual([]);
   });
 });

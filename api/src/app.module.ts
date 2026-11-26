@@ -24,6 +24,8 @@ import { ReferencesModule } from './references/references.module';
 import { PricingModule } from './pricing/pricing.module';
 import { MailModule } from './mail/mail.module';
 import { StaffModule } from './staff/staff.module';
+import { StorageModule } from './storage/storage.module';
+import { EgpModule } from './egp/egp.module';
 
 @Module({
   imports: [
@@ -41,6 +43,8 @@ import { StaffModule } from './staff/staff.module';
     TurnoverModule,
     QualificationModule,
     TenderModule,
+    StorageModule,
+    EgpModule,
     AccessModule,
     PricingModule,
     MailModule,

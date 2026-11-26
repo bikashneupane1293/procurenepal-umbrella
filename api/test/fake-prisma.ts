@@ -69,6 +69,7 @@ const DEFAULTS: Record<string, () => Row> = {
   boqItem: () => ({ isHeading: false, createdAt: new Date() }),
   erpRecord: () => ({ createdAt: new Date(), updatedAt: new Date() }),
   auditLog: () => ({ createdAt: new Date(), isAiAction: false }),
+  tenderDocument: () => ({ kind: 'OTHER', contentType: 'application/pdf', status: 'PENDING', source: 'UPLOAD', sizeBytes: null, sha256: null, pageCount: null, storageKey: null, sourceUrl: null, uploadedBy: null, deletedAt: null, deletedBy: null, createdAt: new Date(), updatedAt: new Date() }),
   bankGuarantee: () => ({ status: 'ACTIVE', source: 'MANUAL', bankId: null, bidId: null, tenderId: null, projectId: null, createdAt: new Date(), updatedAt: new Date() }),
 };
 
@@ -77,7 +78,7 @@ export class FakePrisma {
     company: [], certificate: [], tender: [], qualificationResult: [],
     annualTurnover: [], user: [], tenant: [], tenantFeatureFlag: [], bid: [],
     bank: [], bankGuarantee: [], project: [], boqItem: [], erpRecord: [],
-    loginSession: [], externalRef: [], subscription: [], platformSetting: [], staffInvite: [], tenderRequirement: [], auditLog: [],
+    loginSession: [], externalRef: [], subscription: [], platformSetting: [], staffInvite: [], tenderRequirement: [], auditLog: [], tenderDocument: [],
   };
 
   private include(model: string, row: Row, include?: Row): Row {
@@ -165,6 +166,7 @@ export class FakePrisma {
             if (g.tenderId === r.id) g.tenderId = null;
             if (gone.includes(g.bidId)) g.bidId = null;
           }
+          for (const doc of self.db.tenderDocument) if (doc.tenderId === r.id) doc.tenderId = null; // onDelete: SetNull
           for (const p of self.db.project) { // onDelete: SetNull
             if (p.tenderId === r.id) p.tenderId = null;
             if (gone.includes(p.bidId)) p.bidId = null;
@@ -216,6 +218,7 @@ export class FakePrisma {
   staffInvite = this.model('staffInvite');
   tenderRequirement = this.model('tenderRequirement');
   auditLog = this.model('auditLog');
+  tenderDocument = this.model('tenderDocument');
 
   /**
    * Supports both forms real Prisma does: the batch form (an array of pending ops, run

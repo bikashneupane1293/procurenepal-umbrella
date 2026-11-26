@@ -44,6 +44,22 @@ export class DataService {
   updateTenderRequirement(tenderId: string, id: string, body: any): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/tenders/${tenderId}/requirements/${id}`, body)); }
   deleteTenderRequirement(tenderId: string, id: string): Promise<any> { return firstValueFrom(this.http.delete<any>(`${API_URL}/tenders/${tenderId}/requirements/${id}`)); }
 
+  // ---------- Tender documents in file storage + e-GP import (Task 18) ----------
+  documentStatus(): Promise<{ storage: boolean; maxBytes: number; kinds: string[] }> { return firstValueFrom(this.http.get<any>(`${API_URL}/documents/status`)); }
+  tenderDocuments(tenderId: string, removed = false): Promise<any[]> { return firstValueFrom(this.http.get<any[]>(`${API_URL}/tenders/${tenderId}/documents${removed ? '?removed=1' : ''}`)); }
+  startDocumentUpload(tenderId: string, body: { fileName: string; sizeBytes: number; kind: string; sha256?: string; title?: string }): Promise<{ document: any; uploadUrl: string; headers: Record<string, string> }> { return firstValueFrom(this.http.post<any>(`${API_URL}/tenders/${tenderId}/documents`, body)); }
+  completeDocument(tenderId: string, id: string, body: { pageCount?: number; sha256?: string } = {}): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/tenders/${tenderId}/documents/${id}/complete`, body)); }
+  openDocument(tenderId: string, id: string, download = false): Promise<{ url: string; external: boolean; fileName: string }> { return firstValueFrom(this.http.post<any>(`${API_URL}/tenders/${tenderId}/documents/${id}/open`, { download })); }
+  updateDocument(tenderId: string, id: string, body: any): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/tenders/${tenderId}/documents/${id}`, body)); }
+  removeDocument(tenderId: string, id: string): Promise<any> { return firstValueFrom(this.http.delete<any>(`${API_URL}/tenders/${tenderId}/documents/${id}`)); }
+  restoreDocument(tenderId: string, id: string): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/tenders/${tenderId}/documents/${id}/restore`, {})); }
+  egpTenders(q: { q?: string; page?: number; open?: '0' | '1'; category?: string; refresh?: '1' } = {}): Promise<any> {
+    const qs = Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
+    return firstValueFrom(this.http.get<any>(`${API_URL}/egp/tenders${qs ? '?' + qs : ''}`));
+  }
+  egpTender(id: string): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/egp/tenders/${encodeURIComponent(id)}`)); }
+  egpImport(egp: string): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/egp/import`, { egp })); }
+
   // ---------- Pricing & promotions (Task 10) ----------
   adminPricing(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/pricing`)); }
   adminSavePricing(catalog: any): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/pricing`, { catalog })); }
@@ -231,7 +247,11 @@ export class DataService {
   erpOptions(ref: string, projectId?: string): Observable<any[]> {
     return this.http.get(`${API_URL}/erp/options/${ref}${projectId ? '?projectId=' + encodeURIComponent(projectId) : ''}`).pipe(map(toList));
   }
-  erpList(entity: string): Observable<any[]> { return this.http.get(`${API_URL}/erp/records/${entity}`).pipe(map(toList)); }
+  /** whole BOQ of a project with quantities already billed (running bill / IPC page) */
+  erpBoqSheet(projectId: string, exclude?: string | null): Observable<any> {
+    return this.http.get(`${API_URL}/erp/boq-sheet?projectId=${encodeURIComponent(projectId)}${exclude ? '&exclude=' + encodeURIComponent(exclude) : ''}`);
+  }
+  erpList(entity: string, projectId?: string): Observable<any[]> { return this.http.get(`${API_URL}/erp/records/${entity}${projectId ? '?projectId=' + encodeURIComponent(projectId) : ''}`).pipe(map(toList)); }
   erpGet(entity: string, id: string): Observable<any> { return this.http.get(`${API_URL}/erp/records/${entity}/${id}`); }
   erpCreate(entity: string, body: any): Observable<any> { return this.http.post(`${API_URL}/erp/records/${entity}`, body); }
   erpUpdate(entity: string, id: string, body: any): Observable<any> { return this.http.patch(`${API_URL}/erp/records/${entity}/${id}`, body); }

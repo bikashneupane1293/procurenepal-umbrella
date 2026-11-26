@@ -163,6 +163,42 @@ export class ErpFlowService {
     return { message: `Experience certificate ${certId} was added to Bolpatra → Certificates as "unverified" with ${keyActivities.length} key-activity quantities from the progress reports. Check the fiscal year and amounts against the employer's certificate.` };
   }
 
+  // ================================================================ RUNNING BILL SHEET
+  /**
+   * The whole BOQ of a project for the progress report / IPC page, with the quantity already
+   * billed in earlier SUBMITTED / APPROVED bills ("previous"). `exclude` = the bill being edited;
+   * when it is given, only bills dated on or before it (and not created after it on the same day) count.
+   */
+  async boqSheet(user: ErpUser, projectId: string, exclude?: string) {
+    if (!projectId) throw new BadRequestException('Choose the project');
+    await this.erp.def(user, 'project.progress');
+    const t = user.tenantId;
+    const p: any = await this.db.project.findFirst({ where: { id: projectId, tenantId: t } });
+    if (!p) throw new NotFoundException('Project not found or access denied');
+    const items = ((await this.db.boqItem.findMany({ where: { tenantId: t, projectId } })) as any[]).sort((a, b) => a.sortOrder - b.sortOrder);
+    const all = (await this.erp.raw(t, 'project.progress')).filter((r) => r.data.project === projectId);
+    const me = exclude ? all.find((r) => r.id === exclude) : null;
+    const before = (r: any) => !me || String(r.data.date) < String(me.data.date) || (String(r.data.date) === String(me.data.date) && +new Date(r.createdAt) < +new Date(me.createdAt));
+    const earlier = all.filter((r) => r.id !== exclude && COUNTED.includes(r.status) && before(r))
+      .sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)));
+    const prev = new Map<string, number>();
+    const r3 = (x: number) => Math.round(x * 1000) / 1000; // measurement-book quantities have 3 decimals
+    for (const r of earlier) for (const l of r.lines ?? []) prev.set(l.boqItem, r3((prev.get(l.boqItem) ?? 0) + num(l.qty)));
+    const lim = await this.erp.limited(user);
+    return {
+      project: { id: p.id, code: p.code, name: p.name, client: p.client, contractNo: p.contractNo, location: p.location, contractAmount: lim ? null : num(p.contractAmount) || null,
+        contractor: (await this.db.company.findFirst({ where: { id: p.companyId, tenantId: t } }))?.name ?? '' },
+      items: items.map((b) => ({
+        id: b.id, itemNo: b.itemNo ?? '', section: b.section ?? '', description: b.description, unit: b.unit ?? '', isHeading: !!b.isHeading,
+        quantity: b.isHeading ? null : num(b.quantity), rate: b.isHeading || lim ? null : num(b.rate), prevQty: b.isHeading ? null : prev.get(b.id) ?? 0,
+      })),
+      previousBills: earlier.map((r) => ({ id: r.id, number: r.number, ipcNo: r.data.ipcNo ?? '', date: r.data.date, status: r.status })),
+      draftsNotCounted: all.filter((r) => r.id !== exclude && !COUNTED.includes(r.status)).length,
+      nextIpcNo: `IPC-${String(all.filter((r) => r.id !== exclude).length + 1).padStart(2, '0')}`,
+      limitedView: lim,
+    };
+  }
+
   // ================================================================ REPORTS
   async report(user: ErpUser, name: string, q: Row): Promise<Report> {
     await this.erp.needReport(user, name);
@@ -472,8 +508,8 @@ export class ErpFlowService {
     const done = new Map<string, number>();
     for (const r of reports) for (const l of r.lines ?? []) done.set(l.boqItem, (done.get(l.boqItem) ?? 0) + num(l.qty));
     const rows = boq.map((b) => {
-      const q = r2(done.get(b.id) ?? 0), pct = num(b.quantity) ? r2((100 * q) / num(b.quantity)) : 0;
-      return { item: b.itemNo ?? '', description: String(b.description).slice(0, 90), unit: b.unit ?? '', boq: num(b.quantity), done: q, pct, value: r2(q * num(b.rate)), balance: r2(num(b.quantity) - q),
+      const q = Math.round((done.get(b.id) ?? 0) * 1000) / 1000, pct = num(b.quantity) ? r2((100 * q) / num(b.quantity)) : 0;
+      return { item: b.itemNo ?? '', description: String(b.description).slice(0, 90), unit: b.unit ?? '', boq: num(b.quantity), done: q, pct, value: r2(q * num(b.rate)), balance: Math.round((num(b.quantity) - q) * 1000) / 1000,
         note: pct > 100 ? 'more than the BOQ quantity — variation order?' : '', _tone: pct > 100 ? 'warn' : pct >= 100 ? 'good' : '' };
     });
     const value = rows.reduce((s, r) => s + r.value, 0);

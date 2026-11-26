@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DataService, errorText } from '../../core/data.service';
 import { AuthService } from '../../core/auth.service';
+import { NEPAL_BANKS } from '../../core/nepal-institutions';
 import { UI_STYLES } from '../../core/ui-styles';
 import { ImportPanel } from '../../shared/import-panel';
 import type { SheetRow } from '../../core/sheets';
@@ -159,12 +160,8 @@ export class BanksPage {
   accountTypes = Object.keys(ACCOUNT_LABEL);
   bases = Object.keys(BASIS_LABEL);
   /** suggestions only — any bank name can be typed */
-  knownBanks = [
-    'Nabil Bank Limited', 'Nepal Investment Mega Bank Limited', 'Global IME Bank Limited', 'NIC Asia Bank Limited', 'Himalayan Bank Limited',
-    'Everest Bank Limited', 'Standard Chartered Bank Nepal Limited', 'Nepal SBI Bank Limited', 'Kumari Bank Limited', 'Laxmi Sunrise Bank Limited',
-    'Prabhu Bank Limited', 'Siddhartha Bank Limited', 'Sanima Bank Limited', 'Machhapuchchhre Bank Limited', 'Citizens Bank International Limited',
-    'Prime Commercial Bank Limited', 'NMB Bank Limited', 'Nepal Bank Limited', 'Rastriya Banijya Bank Limited', 'Agricultural Development Bank Limited',
-  ];
+  /** commercial, development and finance companies (ShareSansar list) — typing another name still works */
+  knownBanks = NEPAL_BANKS;
 
   banks = signal<any[]>([]);
   companies = signal<any[]>([]);

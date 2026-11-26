@@ -25,6 +25,8 @@ export const routes: Routes = [
       // Tender + qualification screens load on demand (smaller first download)
       { path: 'tenders', canActivate: [moduleGuard], loadComponent: () => import('./pages/tenders/tenders').then((m) => m.TendersPage) },
       { path: 'tenders/:id', canActivate: [moduleGuard], loadComponent: () => import('./pages/tenders/tender-detail').then((m) => m.TenderDetailPage) },
+      // Phase 2: PDF viewer + dynamic text extractor (same access as Tenders)
+      { path: 'pdf-reader', canActivate: [moduleGuard], loadComponent: () => import('./pages/pdf-reader/pdf-reader').then((m) => m.PdfReaderPage) },
       { path: 'qualification', canActivate: [moduleGuard], loadComponent: () => import('./pages/qualification/qualification').then((m) => m.QualificationPage) },
       { path: 'bids', canActivate: [moduleGuard], loadComponent: () => import('./pages/bids/bids').then((m) => m.BidsPage) },
       { path: 'reports', canActivate: [moduleGuard], loadComponent: () => import('./pages/reports/reports').then((m) => m.ReportsPage) },

@@ -60,6 +60,7 @@ export const ModelName = {
   Certificate: 'Certificate',
   Tender: 'Tender',
   StaffInvite: 'StaffInvite',
+  TenderDocument: 'TenderDocument',
   TenderRequirement: 'TenderRequirement',
   QualificationResult: 'QualificationResult',
   AnnualTurnover: 'AnnualTurnover',
@@ -252,7 +253,8 @@ export const TenderScalarFieldEnum = {
   bidValidityDays: 'bidValidityDays',
   readinessChecklist: 'readinessChecklist',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  egpId: 'egpId'
 } as const
 
 export type TenderScalarFieldEnum = (typeof TenderScalarFieldEnum)[keyof typeof TenderScalarFieldEnum]
@@ -276,6 +278,32 @@ export const StaffInviteScalarFieldEnum = {
 } as const
 
 export type StaffInviteScalarFieldEnum = (typeof StaffInviteScalarFieldEnum)[keyof typeof StaffInviteScalarFieldEnum]
+
+
+export const TenderDocumentScalarFieldEnum = {
+  id: 'id',
+  tenantId: 'tenantId',
+  tenderId: 'tenderId',
+  ifbNumber: 'ifbNumber',
+  kind: 'kind',
+  title: 'title',
+  fileName: 'fileName',
+  contentType: 'contentType',
+  sizeBytes: 'sizeBytes',
+  sha256: 'sha256',
+  pageCount: 'pageCount',
+  storageKey: 'storageKey',
+  status: 'status',
+  source: 'source',
+  sourceUrl: 'sourceUrl',
+  uploadedBy: 'uploadedBy',
+  deletedAt: 'deletedAt',
+  deletedBy: 'deletedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenderDocumentScalarFieldEnum = (typeof TenderDocumentScalarFieldEnum)[keyof typeof TenderDocumentScalarFieldEnum]
 
 
 export const TenderRequirementScalarFieldEnum = {

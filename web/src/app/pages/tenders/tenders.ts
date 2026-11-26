@@ -9,6 +9,7 @@ import { DateField } from '../../shared/date-field';
 import { showBoth } from '../../core/nepali-date';
 import { ImportPanel } from '../../shared/import-panel';
 import { PdfFill, PdfApply } from '../../shared/pdf-fill';
+import { EgpImport } from '../../shared/egp-import';
 import type { SheetRow } from '../../core/sheets';
 import { firstValueFrom } from 'rxjs';
 
@@ -36,7 +37,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
 @Component({
   selector: 'app-tenders',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink, DateField, ImportPanel, PdfFill],
+  imports: [FormsModule, DecimalPipe, RouterLink, DateField, ImportPanel, PdfFill, EgpImport],
   template: `
     <div class="bar">
       <div>
@@ -47,6 +48,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
         @if (tenders().length) { <button class="btn light" (click)="exportExcel()">⬇ Export Excel</button> }
         <button class="btn light" (click)="template()">📄 Excel Template</button>
         <button class="btn light" (click)="fileInput.click()">⬆ Import Excel</button>
+        <button class="btn light" (click)="showEgp.set(!showEgp())">⬇ Import from e-GP</button>
         <input #fileInput type="file" accept=".xlsx,.xls" hidden (change)="onFile($event)" />
         @if (!showForm()) { <button class="btn gold" (click)="openNew()">+ Add Tender</button> }
       </div>
@@ -56,6 +58,9 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
       <app-import-panel [rows]="impRows()" [headers]="['IFB No.', 'Project', 'Deadline', 'Key activities']" [fileName]="impFile()"
         [error]="impError()" [busy]="importing()" (run)="runImport()" (closed)="impRows.set([]); impError.set('')" />
     }
+
+    @if (showEgp()) { <app-egp-import (imported)="onEgpImported($event)" (closed)="showEgp.set(false)" /> }
+    @if (egpDone(); as e) { <div class="msg ok">✅ {{ e.created ? 'Added' : 'Updated' }} {{ e.ifb }} from e-GP. <a class="link" [routerLink]="['/tenders', e.id]">Open the tender →</a></div> }
 
     @if (okMsg()) { <div class="msg ok">{{ okMsg() }}</div> }
 
@@ -375,6 +380,14 @@ export class TendersPage {
     this.impRows.update((l) => l.map((r) => (r.rowNo === row.rowNo ? { ...r, ...p } : r)));
   }
   both(d: any) { return showBoth(d); }
+
+  // ---------- Import from e-GP (Task 18) ----------
+  showEgp = signal(false);
+  egpDone = signal<{ id: string; ifb: string; created: boolean } | null>(null);
+  onEgpImported(r: any) {
+    this.egpDone.set({ id: r.tender.id, ifb: r.tender.ifbNumber, created: r.created });
+    this.load();
+  }
 
   load() {
     this.loading.set(true);

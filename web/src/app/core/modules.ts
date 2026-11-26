@@ -43,6 +43,7 @@ export const MENU: MenuModule[] = [
       { id: 'bolpatra.certificates', label: 'Certificates', route: '/certificates', status: 'built' },
       { id: 'bolpatra.tenders', label: 'Tenders', route: '/tenders', status: 'built' },
       { id: 'bolpatra.calendar', label: 'Bid Deadline Calendar', route: '/bid-calendar', status: 'built', sameAccessAs: 'bolpatra.tenders', about: 'Bid deadlines by month in BS and AD, with countdowns.' },
+      { id: 'bolpatra.pdf-reader', label: 'Bid Document Reader', route: '/pdf-reader', status: 'built', sameAccessAs: 'bolpatra.tenders', about: 'Read a bidding document page by page with search, clause outline and extracted tables.' },
       { id: 'bolpatra.qualification', label: 'Qualification', route: '/qualification', status: 'built' },
       { id: 'bolpatra.reports', label: 'Reports', route: '/reports', status: 'built', links: ['bolpatra.tenders', 'bolpatra.qualification', 'bolpatra.bid-info'] },
       { id: 'bolpatra.references', label: 'External References (PPMO / NRB)', route: '/references', status: 'built' },

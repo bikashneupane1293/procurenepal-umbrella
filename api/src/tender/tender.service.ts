@@ -102,11 +102,14 @@ export class TenderService {
       throw new ForbiddenException('Only the Owner or a Director can delete tenders');
     }
     const tender = await this.findOne(tenantId, id);
+    // Task 18: saved documents are NOT deleted with the tender — the database un-links them
+    // (onDelete: SetNull) and the files stay in storage; ifbNumber on each row keeps the reference.
+    const documentsKept = await this.prisma.tenderDocument.count({ where: { tenantId, tenderId: id } });
     const [results] = await this.prisma.$transaction([
       this.prisma.qualificationResult.deleteMany({ where: { tenantId, tenderId: id } }),
       this.prisma.tender.delete({ where: { id } }),
     ]);
-    return { deleted: true, id, ifbNumber: tender.ifbNumber, qualificationResultsDeleted: results.count };
+    return { deleted: true, id, ifbNumber: tender.ifbNumber, qualificationResultsDeleted: results.count, documentsKept };
   }
 
   // ----------------------------------------------------- qualification

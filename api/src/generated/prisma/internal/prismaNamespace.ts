@@ -406,6 +406,7 @@ export const ModelName = {
   Certificate: 'Certificate',
   Tender: 'Tender',
   StaffInvite: 'StaffInvite',
+  TenderDocument: 'TenderDocument',
   TenderRequirement: 'TenderRequirement',
   QualificationResult: 'QualificationResult',
   AnnualTurnover: 'AnnualTurnover',
@@ -433,7 +434,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "tenant" | "user" | "subscription" | "platformSetting" | "tenantFeatureFlag" | "company" | "certificate" | "tender" | "staffInvite" | "tenderRequirement" | "qualificationResult" | "annualTurnover" | "auditLog" | "bid" | "bank" | "bankGuarantee" | "project" | "boqItem" | "erpRecord" | "loginSession" | "externalRef"
+    modelProps: "tenant" | "user" | "subscription" | "platformSetting" | "tenantFeatureFlag" | "company" | "certificate" | "tender" | "staffInvite" | "tenderDocument" | "tenderRequirement" | "qualificationResult" | "annualTurnover" | "auditLog" | "bid" | "bank" | "bankGuarantee" | "project" | "boqItem" | "erpRecord" | "loginSession" | "externalRef"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1100,6 +1101,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.StaffInviteCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.StaffInviteCountAggregateOutputType> | number
+        }
+      }
+    }
+    TenderDocument: {
+      payload: Prisma.$TenderDocumentPayload<ExtArgs>
+      fields: Prisma.TenderDocumentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TenderDocumentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TenderDocumentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>
+        }
+        findFirst: {
+          args: Prisma.TenderDocumentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TenderDocumentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>
+        }
+        findMany: {
+          args: Prisma.TenderDocumentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>[]
+        }
+        create: {
+          args: Prisma.TenderDocumentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>
+        }
+        createMany: {
+          args: Prisma.TenderDocumentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TenderDocumentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>[]
+        }
+        delete: {
+          args: Prisma.TenderDocumentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>
+        }
+        update: {
+          args: Prisma.TenderDocumentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>
+        }
+        deleteMany: {
+          args: Prisma.TenderDocumentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TenderDocumentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TenderDocumentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>[]
+        }
+        upsert: {
+          args: Prisma.TenderDocumentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenderDocumentPayload>
+        }
+        aggregate: {
+          args: Prisma.TenderDocumentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTenderDocument>
+        }
+        groupBy: {
+          args: Prisma.TenderDocumentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenderDocumentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TenderDocumentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenderDocumentCountAggregateOutputType> | number
         }
       }
     }
@@ -2192,7 +2267,8 @@ export const TenderScalarFieldEnum = {
   bidValidityDays: 'bidValidityDays',
   readinessChecklist: 'readinessChecklist',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  egpId: 'egpId'
 } as const
 
 export type TenderScalarFieldEnum = (typeof TenderScalarFieldEnum)[keyof typeof TenderScalarFieldEnum]
@@ -2216,6 +2292,32 @@ export const StaffInviteScalarFieldEnum = {
 } as const
 
 export type StaffInviteScalarFieldEnum = (typeof StaffInviteScalarFieldEnum)[keyof typeof StaffInviteScalarFieldEnum]
+
+
+export const TenderDocumentScalarFieldEnum = {
+  id: 'id',
+  tenantId: 'tenantId',
+  tenderId: 'tenderId',
+  ifbNumber: 'ifbNumber',
+  kind: 'kind',
+  title: 'title',
+  fileName: 'fileName',
+  contentType: 'contentType',
+  sizeBytes: 'sizeBytes',
+  sha256: 'sha256',
+  pageCount: 'pageCount',
+  storageKey: 'storageKey',
+  status: 'status',
+  source: 'source',
+  sourceUrl: 'sourceUrl',
+  uploadedBy: 'uploadedBy',
+  deletedAt: 'deletedAt',
+  deletedBy: 'deletedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenderDocumentScalarFieldEnum = (typeof TenderDocumentScalarFieldEnum)[keyof typeof TenderDocumentScalarFieldEnum]
 
 
 export const TenderRequirementScalarFieldEnum = {
@@ -2837,6 +2939,7 @@ export type GlobalOmitConfig = {
   certificate?: Prisma.CertificateOmit
   tender?: Prisma.TenderOmit
   staffInvite?: Prisma.StaffInviteOmit
+  tenderDocument?: Prisma.TenderDocumentOmit
   tenderRequirement?: Prisma.TenderRequirementOmit
   qualificationResult?: Prisma.QualificationResultOmit
   annualTurnover?: Prisma.AnnualTurnoverOmit

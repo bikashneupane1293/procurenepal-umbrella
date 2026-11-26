@@ -25,7 +25,6 @@ const OPEN_KEY = 'pn.menu.open';
           <button class="burger" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-label="Menu">{{ menuOpen() ? '✕ Close' : '☰ Menu' }}</button>
         </div>
         <nav>
-          <a class="item top" [href]="home">🌐 Home page</a>
           @if (!limited()) {
             <a class="item top" routerLink="/dashboard" routerLinkActive="active">🏠 {{ i18n.t('dashboard') }}</a>
           }

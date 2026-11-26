@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DataService, errorText } from '../../core/data.service';
 import { AuthService } from '../../core/auth.service';
+import { NEPAL_BANKS } from '../../core/nepal-institutions';
 import { UI_STYLES } from '../../core/ui-styles';
 import { DateField } from '../../shared/date-field';
 import { ImportPanel } from '../../shared/import-panel';
@@ -108,7 +109,8 @@ function estimate(amount: number, pct: number | null, basis: string, issue: stri
             </select>
             @if (f.companyId && !companyBanks().length) { <div class="help"><a class="link" routerLink="/banks">Add this company's banks →</a></div> }</div>
           @if (!f.bankId) {
-            <div><label>Bank name</label><input name="bankName" [(ngModel)]="f.bankName" placeholder="e.g. Nabil Bank Limited" /></div>
+            <div><label>Bank name</label><input name="bankName" [(ngModel)]="f.bankName" list="bg-bank-names" placeholder="e.g. Nabil Bank Limited" />
+              <datalist id="bg-bank-names">@for (b of knownBanks; track b) { <option [value]="b"></option> }</datalist></div>
           }
           <div><label>Branch</label><input name="branch" [(ngModel)]="f.branch" /></div>
           <div><label>Guarantee No.</label><input name="guaranteeNo" [(ngModel)]="f.guaranteeNo" placeholder="Blank while requested" /></div>
@@ -345,6 +347,7 @@ function estimate(amount: number, pct: number | null, basis: string, issue: stri
   `],
 })
 export class BankGuaranteesPage {
+  knownBanks = NEPAL_BANKS;
   private data = inject(DataService);
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);

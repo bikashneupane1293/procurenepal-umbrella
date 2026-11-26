@@ -85,6 +85,11 @@ export type Tender = Prisma.TenderModel
  */
 export type StaffInvite = Prisma.StaffInviteModel
 /**
+ * Model TenderDocument
+ * 
+ */
+export type TenderDocument = Prisma.TenderDocumentModel
+/**
  * Model TenderRequirement
  * 
  */

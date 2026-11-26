@@ -55,6 +55,7 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
         <button [class.on]="tab() === 'info'" (click)="setTab('info')">Information</button>
         <button [class.on]="tab() === 'boq'" (click)="setTab('boq')">BOQ ({{ p.boqCount }})</button>
         <button [class.on]="tab() === 'guarantees'" (click)="setTab('guarantees')">Bank guarantees ({{ p.guarantees.length }})</button>
+        <button [class.on]="tab() === 'insurance'" (click)="setTab('insurance')">Insurance policies ({{ policies().length }})</button>
       </nav>
 
       <!-- INFORMATION -->
@@ -212,10 +213,39 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
           </table></div>
         </div>
       }
+
+      <!-- INSURANCE -->
+      @if (tab() === 'insurance') {
+        <div class="panel">
+          <div class="bar tight">
+            <h2>Insurance policies</h2>
+            <a class="btn light" routerLink="/m/project.info" [queryParams]="{ new: 1, project: p.id, back: '/projects/' + p.id + '?tab=insurance' }">+ Add policy</a>
+          </div>
+          <p class="help">Contractor's all risk (CAR), third-party liability, workmen's compensation, plant and equipment and other cover for this contract. Active policies expiring within 30 days show on the Dashboard alerts.</p>
+          @if (polError()) { <div class="msg error">{{ polError() }}</div> }
+          <div class="table-wrap"><table>
+            <thead><tr><th>Type</th><th>Policy no. / insurer</th><th class="num">Sum insured (NPR)</th><th>Cover</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              @for (x of policies(); track x.id) {
+                <tr>
+                  <td>{{ pretty(x.data.policyType) }}</td>
+                  <td><strong>{{ x.data.policyNo || '—' }}</strong><div class="help">{{ x.data.insurer }}{{ x.data.branch ? ', ' + x.data.branch : '' }}</div></td>
+                  <td class="num">{{ x.data.sumInsured != null ? (num(x.data.sumInsured) | number: '1.0-0') : '—' }}</td>
+                  <td>{{ x.data.startDate ? bs(x.data.startDate) : '—' }} → {{ x.data.expiryDate ? bs(x.data.expiryDate) : '—' }} BS
+                    @if (x.alert) { <div class="help warn">⚠ {{ x.alert }}</div> }</td>
+                  <td>{{ (x.status || '').toLowerCase() }}</td>
+                  <td><a class="btn light small" routerLink="/m/project.info" [queryParams]="{ id: x.id, back: '/projects/' + p.id + '?tab=insurance' }">Open</a></td>
+                </tr>
+              } @empty { <tr><td colspan="6" class="empty">No insurance policy recorded for this project yet.</td></tr> }
+            </tbody>
+          </table></div>
+        </div>
+      }
     } @else if (!error()) { <div class="msg info">Loading project…</div> }
   `,
   styles: [UI_STYLES, `
     .crumb { margin: 0 0 8px; font-size: 13px; }
+    .help.warn { color: #b45309; }
     .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .bar.tight { margin-bottom: 8px; align-items: center; }
     .bar.tight h2 { margin: 0; }
@@ -267,7 +297,9 @@ export class ProjectDetailPage {
 
   p = signal<any | null>(null);
   boq = signal<any[]>([]);
-  tab = signal<'info' | 'boq' | 'guarantees'>((this.route.snapshot.queryParamMap.get('tab') as any) || 'info');
+  policies = signal<any[]>([]);
+  polError = signal('');
+  tab = signal<'info' | 'boq' | 'guarantees' | 'insurance'>((this.route.snapshot.queryParamMap.get('tab') as any) || 'info');
   error = signal('');
   okMsg = signal('');
   formError = signal('');
@@ -299,7 +331,8 @@ export class ProjectDetailPage {
     return Math.round(Math.round(Number(r.quantity) * 1000) * Math.round(Number(r.rate) * 100) / 1000) / 100;
   }
   editTotal() { return this.rows.reduce((t, r) => t + (this.amt(r) ?? 0), 0); }
-  setTab(t: 'info' | 'boq' | 'guarantees') {
+  pretty(s: string) { return s ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ') : ''; }
+  setTab(t: 'info' | 'boq' | 'guarantees' | 'insurance') {
     this.tab.set(t);
     this.router.navigate([], { queryParams: { tab: t }, replaceUrl: true });
   }
@@ -315,9 +348,16 @@ export class ProjectDetailPage {
       for (const k of TEXT_KEYS) this.f[k] = p[k] ?? '';
       const b = await firstValueFrom(this.data.getBoq(this.id));
       this.boq.set(b.items);
+      this.loadPolicies();
     } catch (e) {
       this.error.set(errorText(e));
     }
+  }
+
+  /** insurance policies live in the ERP engine (register project.insurance) — a failure here never blocks the page */
+  async loadPolicies() {
+    try { this.policies.set(await firstValueFrom(this.data.erpList('project.insurance', this.id))); this.polError.set(''); }
+    catch (e) { this.policies.set([]); this.polError.set(errorText(e)); }
   }
 
   async save() {

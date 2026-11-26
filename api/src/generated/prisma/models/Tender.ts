@@ -78,6 +78,7 @@ export type TenderMinAggregateOutputType = {
   bidValidityDays: number | null
   createdAt: Date | null
   updatedAt: Date | null
+  egpId: string | null
 }
 
 export type TenderMaxAggregateOutputType = {
@@ -108,6 +109,7 @@ export type TenderMaxAggregateOutputType = {
   bidValidityDays: number | null
   createdAt: Date | null
   updatedAt: Date | null
+  egpId: string | null
 }
 
 export type TenderCountAggregateOutputType = {
@@ -142,6 +144,7 @@ export type TenderCountAggregateOutputType = {
   readinessChecklist: number
   createdAt: number
   updatedAt: number
+  egpId: number
   _all: number
 }
 
@@ -198,6 +201,7 @@ export type TenderMinAggregateInputType = {
   bidValidityDays?: true
   createdAt?: true
   updatedAt?: true
+  egpId?: true
 }
 
 export type TenderMaxAggregateInputType = {
@@ -228,6 +232,7 @@ export type TenderMaxAggregateInputType = {
   bidValidityDays?: true
   createdAt?: true
   updatedAt?: true
+  egpId?: true
 }
 
 export type TenderCountAggregateInputType = {
@@ -262,6 +267,7 @@ export type TenderCountAggregateInputType = {
   readinessChecklist?: true
   createdAt?: true
   updatedAt?: true
+  egpId?: true
   _all?: true
 }
 
@@ -383,6 +389,7 @@ export type TenderGroupByOutputType = {
   readinessChecklist: runtime.JsonValue | null
   createdAt: Date
   updatedAt: Date
+  egpId: string | null
   _count: TenderCountAggregateOutputType | null
   _avg: TenderAvgAggregateOutputType | null
   _sum: TenderSumAggregateOutputType | null
@@ -440,11 +447,13 @@ export type TenderWhereInput = {
   readinessChecklist?: Prisma.JsonNullableFilter<"Tender">
   createdAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
+  egpId?: Prisma.StringNullableFilter<"Tender"> | string | null
   tenant?: Prisma.XOR<Prisma.TenantScalarRelationFilter, Prisma.TenantWhereInput>
   bids?: Prisma.BidListRelationFilter
   guarantees?: Prisma.BankGuaranteeListRelationFilter
   projects?: Prisma.ProjectListRelationFilter
   requirements?: Prisma.TenderRequirementListRelationFilter
+  documents?: Prisma.TenderDocumentListRelationFilter
 }
 
 export type TenderOrderByWithRelationInput = {
@@ -479,11 +488,13 @@ export type TenderOrderByWithRelationInput = {
   readinessChecklist?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  egpId?: Prisma.SortOrderInput | Prisma.SortOrder
   tenant?: Prisma.TenantOrderByWithRelationInput
   bids?: Prisma.BidOrderByRelationAggregateInput
   guarantees?: Prisma.BankGuaranteeOrderByRelationAggregateInput
   projects?: Prisma.ProjectOrderByRelationAggregateInput
   requirements?: Prisma.TenderRequirementOrderByRelationAggregateInput
+  documents?: Prisma.TenderDocumentOrderByRelationAggregateInput
 }
 
 export type TenderWhereUniqueInput = Prisma.AtLeast<{
@@ -522,11 +533,13 @@ export type TenderWhereUniqueInput = Prisma.AtLeast<{
   readinessChecklist?: Prisma.JsonNullableFilter<"Tender">
   createdAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
+  egpId?: Prisma.StringNullableFilter<"Tender"> | string | null
   tenant?: Prisma.XOR<Prisma.TenantScalarRelationFilter, Prisma.TenantWhereInput>
   bids?: Prisma.BidListRelationFilter
   guarantees?: Prisma.BankGuaranteeListRelationFilter
   projects?: Prisma.ProjectListRelationFilter
   requirements?: Prisma.TenderRequirementListRelationFilter
+  documents?: Prisma.TenderDocumentListRelationFilter
 }, "id" | "tenantId_ifbNumber">
 
 export type TenderOrderByWithAggregationInput = {
@@ -561,6 +574,7 @@ export type TenderOrderByWithAggregationInput = {
   readinessChecklist?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  egpId?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.TenderCountOrderByAggregateInput
   _avg?: Prisma.TenderAvgOrderByAggregateInput
   _max?: Prisma.TenderMaxOrderByAggregateInput
@@ -603,6 +617,7 @@ export type TenderScalarWhereWithAggregatesInput = {
   readinessChecklist?: Prisma.JsonNullableWithAggregatesFilter<"Tender">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Tender"> | Date | string
+  egpId?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
 }
 
 export type TenderCreateInput = {
@@ -636,11 +651,13 @@ export type TenderCreateInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   tenant: Prisma.TenantCreateNestedOneWithoutTendersInput
   bids?: Prisma.BidCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUncheckedCreateInput = {
@@ -675,10 +692,12 @@ export type TenderUncheckedCreateInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeUncheckedCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementUncheckedCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentUncheckedCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUpdateInput = {
@@ -712,11 +731,13 @@ export type TenderUpdateInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenant?: Prisma.TenantUpdateOneRequiredWithoutTendersNestedInput
   bids?: Prisma.BidUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateInput = {
@@ -751,10 +772,12 @@ export type TenderUncheckedUpdateInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bids?: Prisma.BidUncheckedUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUncheckedUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUncheckedUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderCreateManyInput = {
@@ -789,6 +812,7 @@ export type TenderCreateManyInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
 }
 
 export type TenderUpdateManyMutationInput = {
@@ -822,6 +846,7 @@ export type TenderUpdateManyMutationInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type TenderUncheckedUpdateManyInput = {
@@ -856,6 +881,7 @@ export type TenderUncheckedUpdateManyInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type TenderListRelationFilter = {
@@ -905,6 +931,7 @@ export type TenderCountOrderByAggregateInput = {
   readinessChecklist?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  egpId?: Prisma.SortOrder
 }
 
 export type TenderAvgOrderByAggregateInput = {
@@ -947,6 +974,7 @@ export type TenderMaxOrderByAggregateInput = {
   bidValidityDays?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  egpId?: Prisma.SortOrder
 }
 
 export type TenderMinOrderByAggregateInput = {
@@ -977,6 +1005,7 @@ export type TenderMinOrderByAggregateInput = {
   bidValidityDays?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  egpId?: Prisma.SortOrder
 }
 
 export type TenderSumOrderByAggregateInput = {
@@ -991,14 +1020,14 @@ export type TenderSumOrderByAggregateInput = {
   bidValidityDays?: Prisma.SortOrder
 }
 
-export type TenderScalarRelationFilter = {
-  is?: Prisma.TenderWhereInput
-  isNot?: Prisma.TenderWhereInput
-}
-
 export type TenderNullableScalarRelationFilter = {
   is?: Prisma.TenderWhereInput | null
   isNot?: Prisma.TenderWhereInput | null
+}
+
+export type TenderScalarRelationFilter = {
+  is?: Prisma.TenderWhereInput
+  isNot?: Prisma.TenderWhereInput
 }
 
 export type TenderCreateNestedManyWithoutTenantInput = {
@@ -1058,6 +1087,22 @@ export type NullableIntFieldUpdateOperationsInput = {
   decrement?: number
   multiply?: number
   divide?: number
+}
+
+export type TenderCreateNestedOneWithoutDocumentsInput = {
+  create?: Prisma.XOR<Prisma.TenderCreateWithoutDocumentsInput, Prisma.TenderUncheckedCreateWithoutDocumentsInput>
+  connectOrCreate?: Prisma.TenderCreateOrConnectWithoutDocumentsInput
+  connect?: Prisma.TenderWhereUniqueInput
+}
+
+export type TenderUpdateOneWithoutDocumentsNestedInput = {
+  create?: Prisma.XOR<Prisma.TenderCreateWithoutDocumentsInput, Prisma.TenderUncheckedCreateWithoutDocumentsInput>
+  connectOrCreate?: Prisma.TenderCreateOrConnectWithoutDocumentsInput
+  upsert?: Prisma.TenderUpsertWithoutDocumentsInput
+  disconnect?: Prisma.TenderWhereInput | boolean
+  delete?: Prisma.TenderWhereInput | boolean
+  connect?: Prisma.TenderWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.TenderUpdateToOneWithWhereWithoutDocumentsInput, Prisma.TenderUpdateWithoutDocumentsInput>, Prisma.TenderUncheckedUpdateWithoutDocumentsInput>
 }
 
 export type TenderCreateNestedOneWithoutRequirementsInput = {
@@ -1151,10 +1196,12 @@ export type TenderCreateWithoutTenantInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   bids?: Prisma.BidCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUncheckedCreateWithoutTenantInput = {
@@ -1188,10 +1235,12 @@ export type TenderUncheckedCreateWithoutTenantInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeUncheckedCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementUncheckedCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentUncheckedCreateNestedManyWithoutTenderInput
 }
 
 export type TenderCreateOrConnectWithoutTenantInput = {
@@ -1255,6 +1304,179 @@ export type TenderScalarWhereInput = {
   readinessChecklist?: Prisma.JsonNullableFilter<"Tender">
   createdAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
+  egpId?: Prisma.StringNullableFilter<"Tender"> | string | null
+}
+
+export type TenderCreateWithoutDocumentsInput = {
+  id?: string
+  ifbNumber: string
+  projectTitle: string
+  procuringEntity?: string | null
+  publicationDate?: Date | string | null
+  deadlineDate: Date | string
+  projectType?: string | null
+  boqAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqTurnover?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqActivity?: string | null
+  reqProjectTypes?: Prisma.TenderCreatereqProjectTypesInput | string[]
+  reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  status?: string
+  source?: string
+  contractPeriodMonths?: number | null
+  reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarCount?: number | null
+  similarDescription?: string | null
+  keyActivityReqs?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  criteria?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  isComplexWork?: boolean
+  awardMethod?: string | null
+  ruleSetId?: string | null
+  notes?: string | null
+  bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bidValidityDays?: number | null
+  readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  egpId?: string | null
+  tenant: Prisma.TenantCreateNestedOneWithoutTendersInput
+  bids?: Prisma.BidCreateNestedManyWithoutTenderInput
+  guarantees?: Prisma.BankGuaranteeCreateNestedManyWithoutTenderInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutTenderInput
+  requirements?: Prisma.TenderRequirementCreateNestedManyWithoutTenderInput
+}
+
+export type TenderUncheckedCreateWithoutDocumentsInput = {
+  id?: string
+  tenantId: string
+  ifbNumber: string
+  projectTitle: string
+  procuringEntity?: string | null
+  publicationDate?: Date | string | null
+  deadlineDate: Date | string
+  projectType?: string | null
+  boqAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqTurnover?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqActivity?: string | null
+  reqProjectTypes?: Prisma.TenderCreatereqProjectTypesInput | string[]
+  reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  status?: string
+  source?: string
+  contractPeriodMonths?: number | null
+  reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarCount?: number | null
+  similarDescription?: string | null
+  keyActivityReqs?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  criteria?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  isComplexWork?: boolean
+  awardMethod?: string | null
+  ruleSetId?: string | null
+  notes?: string | null
+  bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bidValidityDays?: number | null
+  readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  egpId?: string | null
+  bids?: Prisma.BidUncheckedCreateNestedManyWithoutTenderInput
+  guarantees?: Prisma.BankGuaranteeUncheckedCreateNestedManyWithoutTenderInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutTenderInput
+  requirements?: Prisma.TenderRequirementUncheckedCreateNestedManyWithoutTenderInput
+}
+
+export type TenderCreateOrConnectWithoutDocumentsInput = {
+  where: Prisma.TenderWhereUniqueInput
+  create: Prisma.XOR<Prisma.TenderCreateWithoutDocumentsInput, Prisma.TenderUncheckedCreateWithoutDocumentsInput>
+}
+
+export type TenderUpsertWithoutDocumentsInput = {
+  update: Prisma.XOR<Prisma.TenderUpdateWithoutDocumentsInput, Prisma.TenderUncheckedUpdateWithoutDocumentsInput>
+  create: Prisma.XOR<Prisma.TenderCreateWithoutDocumentsInput, Prisma.TenderUncheckedCreateWithoutDocumentsInput>
+  where?: Prisma.TenderWhereInput
+}
+
+export type TenderUpdateToOneWithWhereWithoutDocumentsInput = {
+  where?: Prisma.TenderWhereInput
+  data: Prisma.XOR<Prisma.TenderUpdateWithoutDocumentsInput, Prisma.TenderUncheckedUpdateWithoutDocumentsInput>
+}
+
+export type TenderUpdateWithoutDocumentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ifbNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  projectTitle?: Prisma.StringFieldUpdateOperationsInput | string
+  procuringEntity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  publicationDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deadlineDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  boqAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqTurnover?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqActivity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reqProjectTypes?: Prisma.TenderUpdatereqProjectTypesInput | string[]
+  reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarCount?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  similarDescription?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyActivityReqs?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  criteria?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  isComplexWork?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awardMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ruleSetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenant?: Prisma.TenantUpdateOneRequiredWithoutTendersNestedInput
+  bids?: Prisma.BidUpdateManyWithoutTenderNestedInput
+  guarantees?: Prisma.BankGuaranteeUpdateManyWithoutTenderNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutTenderNestedInput
+  requirements?: Prisma.TenderRequirementUpdateManyWithoutTenderNestedInput
+}
+
+export type TenderUncheckedUpdateWithoutDocumentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.StringFieldUpdateOperationsInput | string
+  ifbNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  projectTitle?: Prisma.StringFieldUpdateOperationsInput | string
+  procuringEntity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  publicationDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deadlineDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  boqAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqTurnover?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqActivity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reqProjectTypes?: Prisma.TenderUpdatereqProjectTypesInput | string[]
+  reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  reqSimilarCount?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  similarDescription?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  keyActivityReqs?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  criteria?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  isComplexWork?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awardMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ruleSetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bids?: Prisma.BidUncheckedUpdateManyWithoutTenderNestedInput
+  guarantees?: Prisma.BankGuaranteeUncheckedUpdateManyWithoutTenderNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutTenderNestedInput
+  requirements?: Prisma.TenderRequirementUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderCreateWithoutRequirementsInput = {
@@ -1288,10 +1510,12 @@ export type TenderCreateWithoutRequirementsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   tenant: Prisma.TenantCreateNestedOneWithoutTendersInput
   bids?: Prisma.BidCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUncheckedCreateWithoutRequirementsInput = {
@@ -1326,9 +1550,11 @@ export type TenderUncheckedCreateWithoutRequirementsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeUncheckedCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentUncheckedCreateNestedManyWithoutTenderInput
 }
 
 export type TenderCreateOrConnectWithoutRequirementsInput = {
@@ -1378,10 +1604,12 @@ export type TenderUpdateWithoutRequirementsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenant?: Prisma.TenantUpdateOneRequiredWithoutTendersNestedInput
   bids?: Prisma.BidUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateWithoutRequirementsInput = {
@@ -1416,9 +1644,11 @@ export type TenderUncheckedUpdateWithoutRequirementsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bids?: Prisma.BidUncheckedUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUncheckedUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderCreateWithoutBidsInput = {
@@ -1452,10 +1682,12 @@ export type TenderCreateWithoutBidsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   tenant: Prisma.TenantCreateNestedOneWithoutTendersInput
   guarantees?: Prisma.BankGuaranteeCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUncheckedCreateWithoutBidsInput = {
@@ -1490,9 +1722,11 @@ export type TenderUncheckedCreateWithoutBidsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   guarantees?: Prisma.BankGuaranteeUncheckedCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementUncheckedCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentUncheckedCreateNestedManyWithoutTenderInput
 }
 
 export type TenderCreateOrConnectWithoutBidsInput = {
@@ -1542,10 +1776,12 @@ export type TenderUpdateWithoutBidsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenant?: Prisma.TenantUpdateOneRequiredWithoutTendersNestedInput
   guarantees?: Prisma.BankGuaranteeUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateWithoutBidsInput = {
@@ -1580,9 +1816,11 @@ export type TenderUncheckedUpdateWithoutBidsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   guarantees?: Prisma.BankGuaranteeUncheckedUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUncheckedUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderCreateWithoutGuaranteesInput = {
@@ -1616,10 +1854,12 @@ export type TenderCreateWithoutGuaranteesInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   tenant: Prisma.TenantCreateNestedOneWithoutTendersInput
   bids?: Prisma.BidCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUncheckedCreateWithoutGuaranteesInput = {
@@ -1654,9 +1894,11 @@ export type TenderUncheckedCreateWithoutGuaranteesInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutTenderInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementUncheckedCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentUncheckedCreateNestedManyWithoutTenderInput
 }
 
 export type TenderCreateOrConnectWithoutGuaranteesInput = {
@@ -1706,10 +1948,12 @@ export type TenderUpdateWithoutGuaranteesInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenant?: Prisma.TenantUpdateOneRequiredWithoutTendersNestedInput
   bids?: Prisma.BidUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateWithoutGuaranteesInput = {
@@ -1744,9 +1988,11 @@ export type TenderUncheckedUpdateWithoutGuaranteesInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bids?: Prisma.BidUncheckedUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUncheckedUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderCreateWithoutProjectsInput = {
@@ -1780,10 +2026,12 @@ export type TenderCreateWithoutProjectsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   tenant: Prisma.TenantCreateNestedOneWithoutTendersInput
   bids?: Prisma.BidCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentCreateNestedManyWithoutTenderInput
 }
 
 export type TenderUncheckedCreateWithoutProjectsInput = {
@@ -1818,9 +2066,11 @@ export type TenderUncheckedCreateWithoutProjectsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutTenderInput
   guarantees?: Prisma.BankGuaranteeUncheckedCreateNestedManyWithoutTenderInput
   requirements?: Prisma.TenderRequirementUncheckedCreateNestedManyWithoutTenderInput
+  documents?: Prisma.TenderDocumentUncheckedCreateNestedManyWithoutTenderInput
 }
 
 export type TenderCreateOrConnectWithoutProjectsInput = {
@@ -1870,10 +2120,12 @@ export type TenderUpdateWithoutProjectsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenant?: Prisma.TenantUpdateOneRequiredWithoutTendersNestedInput
   bids?: Prisma.BidUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateWithoutProjectsInput = {
@@ -1908,9 +2160,11 @@ export type TenderUncheckedUpdateWithoutProjectsInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bids?: Prisma.BidUncheckedUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUncheckedUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUncheckedUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderCreateManyTenantInput = {
@@ -1944,6 +2198,7 @@ export type TenderCreateManyTenantInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  egpId?: string | null
 }
 
 export type TenderUpdateWithoutTenantInput = {
@@ -1977,10 +2232,12 @@ export type TenderUpdateWithoutTenantInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bids?: Prisma.BidUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateWithoutTenantInput = {
@@ -2014,10 +2271,12 @@ export type TenderUncheckedUpdateWithoutTenantInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bids?: Prisma.BidUncheckedUpdateManyWithoutTenderNestedInput
   guarantees?: Prisma.BankGuaranteeUncheckedUpdateManyWithoutTenderNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutTenderNestedInput
   requirements?: Prisma.TenderRequirementUncheckedUpdateManyWithoutTenderNestedInput
+  documents?: Prisma.TenderDocumentUncheckedUpdateManyWithoutTenderNestedInput
 }
 
 export type TenderUncheckedUpdateManyWithoutTenantInput = {
@@ -2051,6 +2310,7 @@ export type TenderUncheckedUpdateManyWithoutTenantInput = {
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -2063,6 +2323,7 @@ export type TenderCountOutputType = {
   guarantees: number
   projects: number
   requirements: number
+  documents: number
 }
 
 export type TenderCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2070,6 +2331,7 @@ export type TenderCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions
   guarantees?: boolean | TenderCountOutputTypeCountGuaranteesArgs
   projects?: boolean | TenderCountOutputTypeCountProjectsArgs
   requirements?: boolean | TenderCountOutputTypeCountRequirementsArgs
+  documents?: boolean | TenderCountOutputTypeCountDocumentsArgs
 }
 
 /**
@@ -2110,6 +2372,13 @@ export type TenderCountOutputTypeCountRequirementsArgs<ExtArgs extends runtime.T
   where?: Prisma.TenderRequirementWhereInput
 }
 
+/**
+ * TenderCountOutputType without action
+ */
+export type TenderCountOutputTypeCountDocumentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TenderDocumentWhereInput
+}
+
 
 export type TenderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -2143,11 +2412,13 @@ export type TenderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   readinessChecklist?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  egpId?: boolean
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
   bids?: boolean | Prisma.Tender$bidsArgs<ExtArgs>
   guarantees?: boolean | Prisma.Tender$guaranteesArgs<ExtArgs>
   projects?: boolean | Prisma.Tender$projectsArgs<ExtArgs>
   requirements?: boolean | Prisma.Tender$requirementsArgs<ExtArgs>
+  documents?: boolean | Prisma.Tender$documentsArgs<ExtArgs>
   _count?: boolean | Prisma.TenderCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["tender"]>
 
@@ -2183,6 +2454,7 @@ export type TenderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   readinessChecklist?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  egpId?: boolean
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["tender"]>
 
@@ -2218,6 +2490,7 @@ export type TenderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   readinessChecklist?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  egpId?: boolean
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["tender"]>
 
@@ -2253,15 +2526,17 @@ export type TenderSelectScalar = {
   readinessChecklist?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  egpId?: boolean
 }
 
-export type TenderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "ifbNumber" | "projectTitle" | "procuringEntity" | "publicationDate" | "deadlineDate" | "projectType" | "boqAmount" | "reqTurnover" | "reqActivity" | "reqProjectTypes" | "reqMinProduction" | "status" | "source" | "contractPeriodMonths" | "reqBidCapacity" | "reqSimilarValue" | "reqSimilarCount" | "similarDescription" | "keyActivityReqs" | "criteria" | "isComplexWork" | "awardMethod" | "ruleSetId" | "notes" | "bidSecurityAmount" | "bidValidityDays" | "readinessChecklist" | "createdAt" | "updatedAt", ExtArgs["result"]["tender"]>
+export type TenderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "ifbNumber" | "projectTitle" | "procuringEntity" | "publicationDate" | "deadlineDate" | "projectType" | "boqAmount" | "reqTurnover" | "reqActivity" | "reqProjectTypes" | "reqMinProduction" | "status" | "source" | "contractPeriodMonths" | "reqBidCapacity" | "reqSimilarValue" | "reqSimilarCount" | "similarDescription" | "keyActivityReqs" | "criteria" | "isComplexWork" | "awardMethod" | "ruleSetId" | "notes" | "bidSecurityAmount" | "bidValidityDays" | "readinessChecklist" | "createdAt" | "updatedAt" | "egpId", ExtArgs["result"]["tender"]>
 export type TenderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
   bids?: boolean | Prisma.Tender$bidsArgs<ExtArgs>
   guarantees?: boolean | Prisma.Tender$guaranteesArgs<ExtArgs>
   projects?: boolean | Prisma.Tender$projectsArgs<ExtArgs>
   requirements?: boolean | Prisma.Tender$requirementsArgs<ExtArgs>
+  documents?: boolean | Prisma.Tender$documentsArgs<ExtArgs>
   _count?: boolean | Prisma.TenderCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type TenderIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2279,6 +2554,7 @@ export type $TenderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     guarantees: Prisma.$BankGuaranteePayload<ExtArgs>[]
     projects: Prisma.$ProjectPayload<ExtArgs>[]
     requirements: Prisma.$TenderRequirementPayload<ExtArgs>[]
+    documents: Prisma.$TenderDocumentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2312,6 +2588,7 @@ export type $TenderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     readinessChecklist: runtime.JsonValue | null
     createdAt: Date
     updatedAt: Date
+    egpId: string | null
   }, ExtArgs["result"]["tender"]>
   composites: {}
 }
@@ -2711,6 +2988,7 @@ export interface Prisma__TenderClient<T, Null = never, ExtArgs extends runtime.T
   guarantees<T extends Prisma.Tender$guaranteesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Tender$guaranteesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BankGuaranteePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   projects<T extends Prisma.Tender$projectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Tender$projectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProjectPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   requirements<T extends Prisma.Tender$requirementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Tender$requirementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TenderRequirementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  documents<T extends Prisma.Tender$documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Tender$documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TenderDocumentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2771,6 +3049,7 @@ export interface TenderFieldRefs {
   readonly readinessChecklist: Prisma.FieldRef<"Tender", 'Json'>
   readonly createdAt: Prisma.FieldRef<"Tender", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Tender", 'DateTime'>
+  readonly egpId: Prisma.FieldRef<"Tender", 'String'>
 }
     
 
@@ -3265,6 +3544,30 @@ export type Tender$requirementsArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   distinct?: Prisma.TenderRequirementScalarFieldEnum | Prisma.TenderRequirementScalarFieldEnum[]
+}
+
+/**
+ * Tender.documents
+ */
+export type Tender$documentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TenderDocument
+   */
+  select?: Prisma.TenderDocumentSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the TenderDocument
+   */
+  omit?: Prisma.TenderDocumentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenderDocumentInclude<ExtArgs> | null
+  where?: Prisma.TenderDocumentWhereInput
+  orderBy?: Prisma.TenderDocumentOrderByWithRelationInput | Prisma.TenderDocumentOrderByWithRelationInput[]
+  cursor?: Prisma.TenderDocumentWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TenderDocumentScalarFieldEnum | Prisma.TenderDocumentScalarFieldEnum[]
 }
 
 /**

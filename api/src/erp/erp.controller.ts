@@ -17,6 +17,7 @@ export class ErpController {
   @Get('options/:ref') options(@CurrentUser() u: any, @Param('ref') ref: string, @Query('projectId') projectId?: string) { return this.erp.options(u, ref, { projectId }); }
   @Get('reports/:name') report(@CurrentUser() u: any, @Param('name') name: string, @Query() q: Record<string, string>) { return this.flow.report(u, name, q); }
   @Post('actions/:name') action(@CurrentUser() u: any, @Param('name') name: string, @Body() body: any) { return this.flow.action(u, name, body ?? {}); }
+  @Get('boq-sheet') boqSheet(@CurrentUser() u: any, @Query('projectId') projectId: string, @Query('exclude') exclude?: string) { return this.flow.boqSheet(u, projectId, exclude); }
   @Get('csv') datasets(@CurrentUser() u: any) { return this.flow.datasets(u); }
   @Get('csv/:key') dataset(@CurrentUser() u: any, @Param('key') key: string) { return this.flow.dataset(u, key); }
 

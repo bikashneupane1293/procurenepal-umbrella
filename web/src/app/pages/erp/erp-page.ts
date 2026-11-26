@@ -7,6 +7,7 @@ import { DataService, errorText } from '../../core/data.service';
 import { UI_STYLES } from '../../core/ui-styles';
 import { DateField } from '../../shared/date-field';
 import { ImportPanel } from '../../shared/import-panel';
+import { BoqSheet, SheetInfo } from '../../shared/boq-sheet';
 import { adToBs } from '../../core/nepali-date';
 import type { SheetRow } from '../../core/sheets';
 import { nptToday } from '../../core/nepal-time';
@@ -23,8 +24,9 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
 @Component({
   selector: 'app-erp-page',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, DateField, ImportPanel],
+  imports: [FormsModule, DecimalPipe, DateField, ImportPanel, BoqSheet],
   template: `
+    @if (back()) { <p class="crumb"><a class="link" [href]="back()" (click)="goBack($event)">← Back to the project</a></p> }
     @if (error()) { <div class="msg error">{{ error() }}</div> }
     @if (menu(); as m) {
       <div class="bar">
@@ -80,9 +82,10 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
                         @if (!opts(f.ref).length) { <span class="help">Nothing in this list yet.</span> }</div> }
                       @case ('bool') { <label class="inline"><input type="checkbox" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k" /> Yes</label> }
                       @case ('textarea') { <textarea rows="2" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k"></textarea> }
-                      @case ('number') { <input type="number" min="0" step="any" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k" /> }
+                      @case ('number') { <input type="number" [attr.min]="f.neg ? null : 0" step="any" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k" /> }
                       @case ('money') { <input type="number" min="0" step="any" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k" /> }
-                      @default { <input [type]="f.type === 'email' ? 'email' : 'text'" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k" /> }
+                      @default { <input [type]="f.type === 'email' ? 'email' : 'text'" [(ngModel)]="form[f.k]" [ngModelOptions]="{ standalone: true }" [attr.data-k]="f.k" [attr.list]="f.suggest?.length ? 'sg-' + f.k : null" />
+                        @if (f.suggest?.length) { <datalist [id]="'sg-' + f.k">@for (o of f.suggest; track o) { <option [value]="o"></option> }</datalist> } }
                     }
                     @if (f.help) { <div class="help">{{ f.help }}</div> }
                   </div>
@@ -94,7 +97,10 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
               }
             </div>
 
-            @if (def().lines; as ld) {
+            @if (def().lines?.boqSheet) {
+              <h3>{{ def().lines.title }}</h3>
+              <app-boq-sheet [projectId]="form.project || ''" [recordId]="cur()?.id" [lines]="lines" [ipcNo]="form.ipcNo || ''" [date]="form.date || ''" [mbNo]="form.mbNo || ''" (info)="onSheet($event)" />
+            } @else if (def().lines; as ld) {
               <h3>{{ ld.title }}</h3>
               <div class="table-wrap"><table class="lines">
                 <thead><tr>@for (c of ld.cols; track c.k) { <th [class.num]="isNum(c)">{{ c.label }}</th> }<th></th></tr></thead>
@@ -107,7 +113,7 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
                           @else if (c.type === 'ref') { <select [(ngModel)]="l[c.k]" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onLineRef(c, l)">
                             <option value="">— Select —</option>@for (o of opts(c.ref); track o.id) { <option [value]="o.id">{{ o.label }}</option> }</select> }
                           @else if (c.type === 'select') { <select [(ngModel)]="l[c.k]" [ngModelOptions]="{ standalone: true }"><option value="">—</option>@for (o of c.options; track o) { <option [value]="o">{{ nice(o) }}</option> }</select> }
-                          @else if (isNum(c)) { <input type="number" min="0" step="any" class="right" [(ngModel)]="l[c.k]" [ngModelOptions]="{ standalone: true }" /> }
+                          @else if (isNum(c)) { <input type="number" [attr.min]="c.neg ? null : 0" step="any" class="right" [(ngModel)]="l[c.k]" [ngModelOptions]="{ standalone: true }" /> }
                           @else if (c.type === 'date') { <input type="date" [(ngModel)]="l[c.k]" [ngModelOptions]="{ standalone: true }" /> }
                           @else { <input [(ngModel)]="l[c.k]" [ngModelOptions]="{ standalone: true }" /> }
                         </td>
@@ -234,6 +240,8 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
     } @else if (!error()) { <div class="msg info">Loading…</div> }
   `,
   styles: [UI_STYLES, `
+    .crumb { margin: 0 0 8px; font-size: 13px; }
+    a.link { color: #1e3a5f; }
     .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .bar.tight { margin-bottom: 6px; align-items: center; }
     .bar.tight h2 { margin: 0; display: flex; gap: 8px; align-items: center; }
@@ -319,6 +327,9 @@ export class ErpPage {
     this.route.paramMap.subscribe((p) => this.loadMenu(p.get('menuId')!));
   }
 
+  back = signal('');
+  goBack(ev: Event) { ev.preventDefault(); this.router.navigateByUrl(this.back()); }
+
   // ---------- helpers ----------
   nice(s: string) { return pretty(s ?? ''); }
   isNum(f: any) { return f.type === 'number' || f.type === 'money'; }
@@ -357,7 +368,13 @@ export class ErpPage {
   needsProject() { return (this.def().lines?.cols ?? []).some((c: any) => c.ref === 'boq'); }
   has(k: string, id: string) { return (this.form[k] ?? []).includes(id); }
   toggle(k: string, id: string) { const l: string[] = this.form[k] ?? []; this.form[k] = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; }
-  onRef(f: any) { if (f.k === 'project' && this.needsProject()) this.loadOpts('boq', this.form.project); }
+  onRef(f: any) {
+    if (f.k !== 'project' || !this.needsProject()) return;
+    if (this.def().lines?.boqSheet) { this.lines.splice(0, this.lines.length); if (!this.cur()) this.form.ipcNo = ''; return; } // the sheet reloads for the new project
+    this.loadOpts('boq', this.form.project);
+  }
+  /** running bill sheet loaded: suggest the next IPC number on a new bill */
+  onSheet(i: SheetInfo) { if (!this.cur() && !this.form.ipcNo) this.form.ipcNo = i.nextIpcNo; }
   onLineRef(c: any, l: any) {
     const o = this.opts(c.ref).find((x) => x.id === l[c.k]);
     if (!o) return;
@@ -396,7 +413,15 @@ export class ErpPage {
       const ix = want ? m.tabs.findIndex((t: any) => t.entity === want || t.report === want) : 0;
       this.menu.set(m);
       await this.setTab(Math.max(0, ix), false);
+      // only an in-app path (e.g. /projects/<id>?tab=insurance) — never an outside address
+      const b = q.get('back') ?? '';
+      this.back.set(b.startsWith('/') && !b.startsWith('//') ? b : '');
       if (q.get('id')) await this.open(q.get('id')!);
+      else if (q.get('new') && this.tab()?.kind === 'entity') {
+        this.openNew();
+        // prefill a link field from the address, e.g. ?new=1&project=<id> from the project page
+        for (const f of this.def().fields) if (f.type === 'ref' && q.get(f.k) && this.opts(f.ref).some((o) => o.id === q.get(f.k))) { this.form[f.k] = q.get(f.k); this.onRef(f); }
+      }
     } catch (e) {
       this.error.set(errorText(e));
     }
@@ -432,7 +457,7 @@ export class ErpPage {
     for (const x of this.def().fields) f[x.k] = x.def !== undefined ? x.def : x.type === 'multiref' ? [] : x.type === 'bool' ? false : x.type === 'date' && x.k === 'date' ? nptToday() : '';
     this.form = f;
     this.lines = [];
-    if (this.def().lines) this.addLine();
+    if (this.def().lines && !this.def().lines.boqSheet) this.addLine();
     this.cur.set(null);
     this.formError.set('');
     this.okMsg.set('');
@@ -453,7 +478,7 @@ export class ErpPage {
       const f: any = { __status: r.status ?? '' };
       for (const x of this.def().fields) f[x.k] = r.data?.[x.k] ?? (x.type === 'multiref' ? [] : x.type === 'bool' ? false : '');
       this.form = f;
-      if (this.needsProject()) await this.loadOpts('boq', f.project);
+      if (this.needsProject() && !this.def().lines?.boqSheet) await this.loadOpts('boq', f.project);
       this.lines = (r.lines ?? []).map((l: any) => ({ ...l }));
       this.cur.set(r);
       this.confirmDel.set(false);

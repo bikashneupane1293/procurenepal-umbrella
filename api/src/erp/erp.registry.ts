@@ -3,6 +3,7 @@
 // The web app asks the API for these definitions and draws the pages from them,
 // so a new register / document is added here only. © Cuidado Technology Pvt. Ltd.
 // =====================================================================
+import { NEPAL_INSURERS } from '../common/nepal-institutions';
 
 export type FieldType = 'text' | 'textarea' | 'number' | 'money' | 'date' | 'select' | 'ref' | 'multiref' | 'bool' | 'email';
 export interface FieldDef {
@@ -10,6 +11,10 @@ export interface FieldDef {
   req?: boolean; options?: string[]; ref?: string; list?: boolean; def?: any; help?: string; max?: number;
   /** read-only: filled by the server */
   calc?: boolean;
+  /** number that may be below 0 (e.g. a correction to an earlier running bill) */
+  neg?: boolean;
+  /** text with a suggestion list (the person can still type something else) */
+  suggest?: string[];
 }
 export interface EntityDef {
   key: string; title: string; one: string;
@@ -18,7 +23,8 @@ export interface EntityDef {
   labelField?: string;
   statuses?: string[];
   fields: FieldDef[];
-  lines?: { title: string; required?: boolean; cols: FieldDef[] };
+  /** boqSheet: the page shows the project's whole BOQ as a running-bill sheet instead of line-by-line rows */
+  lines?: { title: string; required?: boolean; cols: FieldDef[]; boqSheet?: boolean };
   actions?: { key: string; label: string; when?: string[] }[];
   help?: string;
 }
@@ -39,6 +45,7 @@ const itemLines = (title: string, withRate: boolean, required = true) => ({
   title, required, cols: [product, unit, qty, ...(withRate ? [rate, amount] : []), f('remarks', 'Remarks')],
 });
 const POSTING = ['DRAFT', 'POSTED'];
+const POLICY_TYPES = ['CONTRACTOR_ALL_RISK', 'THIRD_PARTY_LIABILITY', 'WORKMEN_COMPENSATION', 'PLANT_AND_EQUIPMENT', 'PROFESSIONAL_INDEMNITY', 'FIRE_AND_ALLIED', 'MARINE_TRANSIT', 'VEHICLE', 'GROUP_PERSONAL_ACCIDENT', 'OTHER'];
 const postHelp = 'Stock changes only when the status is POSTED.';
 
 export const ENTITIES: EntityDef[] = [
@@ -198,11 +205,28 @@ export const ENTITIES: EntityDef[] = [
     f('name', 'Work item', 'text', { req: true, list: true, help: 'e.g. PCC 1:2:4' }), f('unit', 'Per unit', 'text', { req: true, list: true, help: 'm3, m2 …' }),
     f('boqKeyword', 'BOQ keyword', 'text', { req: true, list: true, help: 'e.g. "1:2:4"' }), f('skilledLabour', 'Skilled labour (days per unit)', 'number'), f('unskilledLabour', 'Unskilled labour (days per unit)', 'number'), notes],
     lines: { title: 'Materials per unit', required: true, cols: [product, unit, f('qty', 'Quantity per unit', 'number', { req: true }), f('remarks', 'Remarks')] } },
-  { key: 'project.progress', title: 'Progress reports', one: 'progress report', series: 'PRG', labelField: 'remarks', statuses: ['DRAFT', 'SUBMITTED', 'APPROVED'],
-    help: 'Enter the quantity done in this period for each BOQ item. Value = quantity × BOQ rate. Only SUBMITTED and APPROVED reports count in the S-curve and summaries.', fields: [
-    f('project', 'Project', 'ref', { ref: 'project', req: true, list: true }), date, f('periodFrom', 'Period from', 'date'), f('periodTo', 'Period to', 'date'), f('reportedBy', 'Reported by', 'text', L),
+  { key: 'project.progress', title: 'Progress reports / IPC (running bills)', one: 'progress report / IPC', series: 'PRG', labelField: 'ipcNo', statuses: ['DRAFT', 'SUBMITTED', 'APPROVED'],
+    help: 'Choose the project and its whole BOQ loads as a running bill. Enter only the quantity for this bill (or the up-to-date quantity from the measurement book) and remarks — rates come from the BOQ and cannot be changed here. A minus quantity corrects an earlier bill. Only SUBMITTED and APPROVED bills count as "previous" and in the S-curve and summaries.', fields: [
+    f('project', 'Project', 'ref', { ref: 'project', req: true, list: true }),
+    f('ipcNo', 'IPC name / number', 'text', { list: true, help: 'e.g. IPC-09 or 9th Running Bill — filled in for you on a new bill' }),
+    date, f('periodFrom', 'Period from', 'date'), f('periodTo', 'Period to', 'date'),
+    f('mbNo', 'Measurement book (MB) no.', 'text'), f('reportedBy', 'Reported by', 'text', L),
     f('weather', 'Weather / hindrance'), f('remarks', 'Remarks', 'textarea')],
-    lines: { title: 'Work done', required: true, cols: [f('boqItem', 'BOQ item', 'ref', { ref: 'boq', req: true }), unit, f('qty', 'Quantity done', 'number', { req: true }), rate, amount, f('remarks', 'Remarks')] } },
+    lines: { title: 'Work done (running bill)', required: true, boqSheet: true, cols: [
+      f('boqItem', 'BOQ item', 'ref', { ref: 'boq', req: true }), unit,
+      f('qty', 'Quantity this bill', 'number', { req: true, neg: true }),
+      f('rate', 'BOQ rate (NPR)', 'money', { calc: true }), amount, f('remarks', 'Remarks')] } },
+  { key: 'project.insurance', title: 'Insurance policies', one: 'insurance policy', labelField: 'policyNo', statuses: ['ACTIVE', 'RENEWED', 'EXPIRED', 'CLAIMED', 'CANCELLED'],
+    help: 'Contractor\'s all risk, third-party and workmen\'s compensation cover per project. Active policies expiring within 30 days show on the Dashboard alerts.', fields: [
+    f('project', 'Project', 'ref', { ref: 'project', req: true, list: true }),
+    f('policyType', 'Policy type', 'select', { options: POLICY_TYPES, req: true, list: true }),
+    f('insurer', 'Insurance company', 'text', { req: true, list: true, suggest: NEPAL_INSURERS, help: 'Pick from the list or type the name' }),
+    f('branch', 'Insurer branch'), f('policyNo', 'Policy no.', 'text', R),
+    f('insuredName', 'Insured (joint names)', 'text', { help: 'e.g. Employer and Contractor jointly' }),
+    f('sumInsured', 'Sum insured (NPR)', 'money', L), f('premium', 'Premium paid (NPR)', 'money'),
+    f('thirdPartyLimit', 'Third-party limit (NPR)', 'money'), f('deductible', 'Deductible / excess (NPR)', 'money'),
+    f('issueDate', 'Issue date', 'date'), f('startDate', 'Cover from', 'date', R), f('expiryDate', 'Cover to (expiry)', 'date', R),
+    f('submittedToEmployer', 'Copy submitted to employer on', 'date'), f('agent', 'Agent / contact'), f('link', 'Link to the policy scan'), notes] },
   { key: 'project.dailyReport', title: 'Daily site reports', one: 'daily site report', series: 'DSR', labelField: 'weather',
     statuses: ['DRAFT', 'SUBMITTED'],
     help: 'One row per day per project — the signed daily site diary: weather, manpower, equipment, issues and material use.',
@@ -307,6 +331,8 @@ export const MENUS: MenuDef[] = [
   { id: 'fleet.allowance', title: 'Allowance Setup and Management', about: 'Driver / operator allowances; unpaid ones are picked up by payroll.', tabs: [E('fleet.allowance')] },
   { id: 'hr.employees', title: 'Employee User Setup', about: 'Employee records with salary and bank details.', tabs: [E('hr.employee')] },
   { id: 'hr.payroll', title: 'Payroll Setup', about: 'Monthly salary sheet with SSF and bank payment list.', tabs: [E('hr.payroll')] },
+  // the Project Information page (/projects) — its Insurance tab uses this register; same id so page-level access matches
+  { id: 'project.info', title: 'Project Information', about: 'Contract data, BOQ, bank guarantees and insurance policies per project.', tabs: [E('project.insurance')] },
   { id: 'project.documents', title: 'Document Management', about: 'Contract, drawings, approvals and correspondence per project.', tabs: [E('project.document'), P('doc-expiry', 'Expiring documents')] },
   { id: 'project.milestones', title: 'Goal and Milestone Management', about: 'Milestones with target dates and linked payments.', tabs: [E('project.milestone')] },
   { id: 'project.schedule', title: 'Work Schedule and Project Period', about: 'Work programme and extensions of time.', tabs: [E('project.activity'), E('project.eot')] },

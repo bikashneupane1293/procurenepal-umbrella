@@ -31,7 +31,8 @@ export class AlertsService {
     const items = await this.access.userItems(u.tenantId, u.userId, u.role);
     const all = await this.collect(u.tenantId, mods);
     if (!items) return all;
-    return all.filter((a) => items.some((id) => a.link === '/m/' + id));
+    // project-page alerts (insurance policies) belong to the Project Information page
+    return all.filter((a) => items.some((id) => a.link === '/m/' + id || (id === 'project.info' && a.link.startsWith('/projects/'))));
   }
 
   async collect(tenantId: string, modules: string[], today = nptToday()): Promise<Alert[]> {
@@ -101,6 +102,13 @@ export class AlertsService {
         const d = days(x.data.expiry);
         if (d > 30 || d < -30) continue;
         out.push({ module: 'project', tone: d <= 7 ? 'bad' : 'warn', title: `Document ${d < 0 ? 'expired' : 'expires'} ${when(d)}`, detail: x.data.title ?? x.data.name ?? 'Project document', date: nptDate(x.data.expiry), days: d, link: '/m/project.documents' });
+      }
+      for (const x of await erp('project.insurance')) {
+        if (x.status !== 'ACTIVE' || !x.data?.expiryDate) continue;
+        const d = days(x.data.expiryDate);
+        if (d > 30 || d < -30) continue;
+        const kind = String(x.data.policyType ?? 'Insurance').replace(/_/g, ' ').toLowerCase();
+        out.push({ module: 'project', tone: d <= 7 ? 'bad' : 'warn', title: `Insurance ${d < 0 ? 'expired' : 'expires'} ${when(d)}`, detail: `${kind} · ${x.data.policyNo ?? ''} · ${x.data.insurer ?? ''}`, date: nptDate(x.data.expiryDate), days: d, link: x.data.project ? `/projects/${x.data.project}?tab=insurance` : '/projects' });
       }
     }
     return out.sort((a, b) => (a.tone === b.tone ? a.days - b.days : a.tone === 'bad' ? -1 : 1));

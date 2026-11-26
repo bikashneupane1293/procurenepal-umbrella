@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -16,6 +16,10 @@ import { extractRequirements, pdfReadNote, FoundRequirement, KIND_LABEL, Require
 // into, pdf-reader.ts/pdf-parse.ts; the flat extraction above is untouched and remains the
 // default. This is called only when the local, disabled-by-default toggle below is turned on.
 import { findAnchorTableInPdf, checklistFromDocumentTable, DocumentTableResult } from '../../core/pdf-table-reconstruct';
+// Phase 2: document viewer — view only, opt-in, independent of the table reader and the parser.
+import { PdfViewer } from '../../shared/pdf-viewer';
+// Task 18: documents kept with the tender (file storage) + e-GP refresh
+import { TenderDocuments, OpenedDocument } from '../../shared/tender-documents';
 
 const loadReport = () => import('../../core/report');
 
@@ -24,7 +28,7 @@ interface JvRow { companyId: string; share: number | null; }
 @Component({
   selector: 'app-tender-detail',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink, QualResult],
+  imports: [FormsModule, DecimalPipe, RouterLink, QualResult, PdfViewer, TenderDocuments],
   template: `
     <div class="bar no-print">
       <div>
@@ -94,10 +98,14 @@ interface JvRow { companyId: string; share: number | null; }
         </div>
       }
 
-      <div class="panel no-print">
+      <app-tender-documents [tenderId]="id" [egpId]="tender()?.egpId ?? null" [currentFile]="readerFile()"
+        (opened)="onDocOpened($event)" (tenderChanged)="reloadTender()" />
+
+      <div class="panel no-print" id="bid-reader">
         <h2>📄 Bid Document Reader</h2>
         <p class="help">Upload the full bid document (PDF) to read the values it states and get a draft readiness checklist. This is a reading aid, not a compliance check — verify every row against the actual document before submission.</p>
         <input type="file" accept="application/pdf" (change)="onPdfChosen($event)" [disabled]="pdfBusy()" />
+        @if (readerDocTitle()) { <div class="muted" style="margin-top:6px">Reading the saved document “{{ readerDocTitle() }}”.</div> }
         @if (pdfBusy()) { <div class="msg info" style="margin-top:8px">{{ pdfProgress() || 'Reading the PDF…' }} Large documents can take a little while.</div> }
         @if (pdfNote()) { <div class="msg info" style="margin-top:8px">⚠️ {{ pdfNote() }}</div> }
         @if (pdfError()) { <div class="msg error" style="margin-top:8px">{{ pdfError() }}</div> }
@@ -186,6 +194,14 @@ interface JvRow { companyId: string; share: number | null; }
               <textarea readonly rows="14" style="width:100%;font-family:monospace;font-size:12px;white-space:pre-wrap">{{ rawPdfText() }}</textarea>
             }
           </div>
+        }
+
+        @if (hasPdfFile()) {
+          <div class="exp-toggle">
+            <label><input type="checkbox" [checked]="viewerOpen()" (change)="toggleViewer($any($event.target).checked)" /> 📄 Show document viewer</label>
+            <span class="muted">Opens the PDF itself with page thumbnails, search, clause outline and extracted text. View only — does not change anything above.</span>
+          </div>
+          @if (viewerOpen()) { <div id="doc-viewer"><app-pdf-viewer [file]="viewerFile()" height="85vh" style="margin-top:10px" /></div> }
         }
 
         <div class="exp-toggle">
@@ -572,9 +588,44 @@ export class TenderDetailPage {
   experimentalResult = signal<DocumentTableResult | null>(null);
   experimentalTried = signal(false);
 
+  // ---------- Document viewer (Phase 2A) ----------
+  // Opt-in, view only: shows the chosen PDF; never feeds the checklist, requirements or any decision.
+  viewerOpen = signal(false);
+  viewerFile = signal<File | null>(null);
+  toggleViewer(on: boolean) { this.viewerOpen.set(on); this.viewerFile.set(on ? this.lastPdfFile : null); }
+
+  // ---------- Saved tender documents (Task 18) ----------
+  private docsPanel = viewChild(TenderDocuments);
+  readerFile = signal<File | null>(null);
+  readerDocTitle = signal('');
+
+  reloadTender() {
+    this.data.getTender(this.id).subscribe({ next: (t) => this.tender.set(t), error: () => {} });
+  }
+
+  /** A saved document was opened from the Documents panel: show it, or read it with the Reader. */
+  async onDocOpened(o: OpenedDocument) {
+    if (o.action === 'view') {
+      this.lastPdfFile = o.file; this.hasPdfFile.set(true); this.readerFile.set(o.file);
+      this.viewerOpen.set(true); this.viewerFile.set(o.file);
+      setTimeout(() => document.getElementById('doc-viewer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      return;
+    }
+    document.getElementById('bid-reader')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const pages = await this.analyzePdf(o.file, o.doc.title);
+    if (pages) this.docsPanel()?.notePages(o.doc.id, pages);
+  }
+
   async onPdfChosen(ev: Event) {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
+    try { await this.analyzePdf(file); } finally { (ev.target as HTMLInputElement).value = ''; }
+  }
+
+  /** The Bid Document Reader on one PDF (picked from disk or a saved document). Returns the page count. */
+  async analyzePdf(file: File, savedTitle = ''): Promise<number | null> {
+    let pageCount: number | null = null;
+    this.readerFile.set(file); this.readerDocTitle.set(savedTitle);
     this.pdfBusy.set(true); this.pdfError.set(''); this.pdfScanned.set(false);
     this.suggestions.set(null); this.checklist.set(null); this.checklistSaved.set(false);
     this.keyClauses.set(null); this.estimateVat.set(null); this.checklistFromClause21Used.set(false);
@@ -582,13 +633,15 @@ export class TenderDetailPage {
     this.rawPdfText.set(''); this.showRawText.set(false);
     this.reqFound.set(null); this.reqSaveMsg.set(''); this.pdfNote.set(''); this.pdfProgress.set('');
     this.lastPdfFile = file; this.hasPdfFile.set(true);
+    if (this.viewerOpen()) this.viewerFile.set(file);
     this.experimentalResult.set(null); this.experimentalTried.set(false); this.experimentalError.set('');
     try {
       // the whole document: Section III (EQC) and the SCC are often past page 80
       const pdf = await readPdfText(file, 600, (p, n) => { if (p % 10 === 0 || p === n) this.pdfProgress.set(`Reading page ${p} of ${n}…`); });
       const { text, scanned } = pdf;
+      pageCount = pdf.pages;
       this.rawPdfText.set(text);
-      if (scanned) { this.pdfScanned.set(true); return; }
+      if (scanned) { this.pdfScanned.set(true); return pageCount; }
       this.pdfNote.set(pdfReadNote(pdf));
       this.reqFound.set(extractRequirements(text).map((r) => ({ ...r, use: true, confirmed: false })));
       const { fields } = parseTenderText(text);
@@ -623,8 +676,8 @@ export class TenderDetailPage {
     } finally {
       this.pdfBusy.set(false);
       this.pdfProgress.set('');
-      (ev.target as HTMLInputElement).value = '';
     }
+    return pageCount;
   }
 
   /**
