@@ -30,7 +30,10 @@ import { nptToday } from '../../core/nepal-time';
         <div class="tools">
           <button class="btn light" (click)="runDigest()" [disabled]="jobBusy()">📧 Send morning alerts now</button>
           <button class="btn light" (click)="resetDemo()" [disabled]="jobBusy()">🔄 Rebuild the demo workspace</button>
+          <button class="btn light" (click)="runEgpSync()" [disabled]="jobBusy()">⬇ Sync e-GP tenders now</button>
+          <button class="btn light" (click)="runBackup()" [disabled]="jobBusy()">💾 Run backup now</button>
         </div>
+        <p class="help">e-GP sync normally runs itself at 00:00 / 06:00 / 12:00 / 18:00 Nepal Time (metadata only, no documents); backup normally runs on whatever schedule is set up in cron-job.org.</p>
         @if (jobMsg()) { <div class="msg info" style="margin-top:10px">{{ jobMsg() }}</div> }
       </div>
 
@@ -333,6 +336,22 @@ export class AdminPage {
   async resetDemo() {
     this.jobBusy.set(true); this.jobMsg.set('');
     try { await this.data.adminResetDemo(); this.jobMsg.set('✅ Demo workspace rebuilt with fresh sample data.'); } catch (e) { this.jobMsg.set(errorText(e)); }
+    this.jobBusy.set(false);
+  }
+  async runEgpSync() {
+    this.jobBusy.set(true); this.jobMsg.set('');
+    try {
+      const r = await this.data.adminRunEgpSync();
+      this.jobMsg.set(`✅ e-GP sync done: ${r.tenants} workspace(s) checked, ${r.created} new tender(s) found, ${r.errors} error(s).`);
+    } catch (e) { this.jobMsg.set(errorText(e)); }
+    this.jobBusy.set(false);
+  }
+  async runBackup() {
+    this.jobBusy.set(true); this.jobMsg.set('');
+    try {
+      const r = await this.data.adminRunBackup();
+      this.jobMsg.set(`✅ Backup done: ${r.tables} table(s), ${r.rows} row(s), ${(r.gzipBytes / 1024 / 1024).toFixed(1)} MB gzipped → Google Drive file ${r.fileName}.`);
+    } catch (e) { this.jobMsg.set(errorText(e)); }
     this.jobBusy.set(false);
   }
 

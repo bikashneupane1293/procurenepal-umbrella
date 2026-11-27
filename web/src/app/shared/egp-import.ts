@@ -169,9 +169,11 @@ export class EgpImport {
   }
 
   // Envelope procedure (Single/Double) — a quick, in-page sort on the current page of results.
+  // e-GP's own raw codes are SINGLE / TWO_ENVELOPE (confirmed live Nov 27, not "single"/"double"
+  // text) — match on "two" as well as "double" so TWO_ENVELOPE is never misread as Single.
   envSortDir = signal<'' | 'asc' | 'desc'>('');
-  envelopeLabel(e: string) { return /double/i.test(e ?? '') ? 'Double envelope' : e ? 'Single envelope' : '—'; }
-  isDouble(e: string) { return /double/i.test(e ?? ''); }
+  envelopeLabel(e: string) { return this.isDouble(e) ? 'Double envelope' : /single/i.test(e ?? '') ? 'Single envelope' : e ? e : '—'; }
+  isDouble(e: string) { return /double|two/i.test(e ?? ''); }
   envSortIcon() { return this.envSortDir() === 'asc' ? '▲' : this.envSortDir() === 'desc' ? '▼' : '↕'; }
   toggleEnvelopeSort() { this.envSortDir.set(this.envSortDir() === 'asc' ? 'desc' : this.envSortDir() === 'desc' ? '' : 'asc'); }
   sortedResults(rows: any[]) {

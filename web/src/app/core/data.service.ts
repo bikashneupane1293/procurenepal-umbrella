@@ -243,6 +243,8 @@ export class DataService {
   demoSession(): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/demo/session`, {})); }
   adminRunDigest(): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/digest/run`, {})); }
   adminResetDemo(): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/demo/reset`, {})); }
+  adminRunEgpSync(): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/egp-sync/run`, {})); }
+  adminRunBackup(): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/backup/run`, {})); }
   erpMenu(id: string): Observable<any> { return this.http.get(`${API_URL}/erp/menu/${id}`); }
   erpOptions(ref: string, projectId?: string): Observable<any[]> {
     return this.http.get(`${API_URL}/erp/options/${ref}${projectId ? '?projectId=' + encodeURIComponent(projectId) : ''}`).pipe(map(toList));

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { DecimalPipe, TitleCasePipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -29,7 +29,7 @@ interface JvRow { companyId: string; share: number | null; }
 @Component({
   selector: 'app-tender-detail',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, TitleCasePipe, RouterLink, QualResult, PdfViewer, TenderDocuments],
+  imports: [FormsModule, DecimalPipe, RouterLink, QualResult, PdfViewer, TenderDocuments],
   template: `
     <div class="bar no-print">
       <div>
@@ -59,7 +59,7 @@ interface JvRow { companyId: string; share: number | null; }
             @if (t.procurementCategory) { <div><span>Procurement category</span><strong>{{ t.procurementCategory }}</strong></div> }
             @if (t.contractType) { <div><span>Contract type</span><strong>{{ t.contractType }}</strong></div> }
             @if (t.procurementMethod) { <div><span>Procurement method</span><strong>{{ t.procurementMethod }}</strong></div> }
-            @if (t.envelopeProcedure) { <div><span>Envelope procedure</span><strong>{{ t.envelopeProcedure | titlecase }} envelope</strong></div> }
+            @if (t.envelopeProcedure) { <div><span>Envelope procedure</span><strong>{{ envelopeLabel(t.envelopeProcedure) }}</strong></div> }
             @if (t.fiscalYear) { <div><span>Fiscal year</span><strong>{{ t.fiscalYear }}</strong></div> }
             @if (t.bidCurrency) { <div><span>Bid currency</span><strong>{{ t.bidCurrency }}</strong></div> }
             @if (t.projectLocation) { <div><span>Project location</span><strong>{{ t.projectLocation }}</strong></div> }
@@ -736,6 +736,10 @@ export class TenderDetailPage {
   /** Checklist items can be ticked, removed, or added to after the first read — still saved as
    * a reading aid, never used for qualification decisions (see the checklist's own help text). */
   newChecklistLabel = '';
+
+  // e-GP's raw envelope codes are SINGLE / TWO_ENVELOPE (confirmed live Nov 27) — match "two" as
+  // well as "double" so a two-envelope tender is never mislabelled as Single.
+  envelopeLabel(e: string) { return /double|two/i.test(e ?? '') ? 'Double envelope' : /single/i.test(e ?? '') ? 'Single envelope' : e ? `${e} envelope` : ''; }
 
   toggleChecklistFound(c: ChecklistItem, found: boolean) {
     this.checklist.update((l) => (l ?? []).map((x) => (x === c ? { ...x, found, line: found ? x.line : '' } : x)));

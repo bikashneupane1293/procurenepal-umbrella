@@ -56,7 +56,10 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
         <button [class.on]="tab() === 'boq'" (click)="setTab('boq')">BOQ ({{ p.boqCount }})</button>
         <button [class.on]="tab() === 'guarantees'" (click)="setTab('guarantees')">Bank guarantees ({{ p.guarantees.length }})</button>
         <button [class.on]="tab() === 'insurance'" (click)="setTab('insurance')">Insurance policies ({{ policies().length }})</button>
-        <button [class.on]="tab() === 'links'" (click)="setTab('links')">Linked modules</button>
+        <button [class.on]="tab() === 'progress'" (click)="setTab('progress')">Progress reports ({{ progressReports().length }})</button>
+        <button [class.on]="tab() === 'daily'" (click)="setTab('daily')">Daily site reports ({{ dailyReports().length }})</button>
+        <button [class.on]="tab() === 'petty'" (click)="setTab('petty')">Petty contractors ({{ workOrders().length }})</button>
+        <button [class.on]="tab() === 'scurve'" (click)="setTab('scurve')">Variance / S-curve</button>
       </nav>
 
       <!-- INFORMATION -->
@@ -244,25 +247,88 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
         </div>
       }
 
-      @if (tab() === 'links') {
+      <!-- PROGRESS REPORTS (project.progress) -->
+      @if (tab() === 'progress') {
         <div class="panel">
-          <h2>Linked modules</h2>
-          <p class="help">Other active modules that work with this specific project. "+ New" starts a new record already linked to {{ p.ifbNumber || p.projectName || 'this project' }}; "Open" shows just this project's records (or chart, for S-curve).</p>
-          <div class="cards linked">
-            @for (m of linkedModules; track m.id) {
-              <div class="card">
-                <div class="label">{{ m.title }}</div>
-                <p class="about">{{ m.about }}</p>
-                <div class="tools">
-                  @if (m.canCreate) {
-                    <a class="btn light small" [routerLink]="['/m', m.id]" [queryParams]="{ new: 1, project: p.id, back: '/projects/' + p.id + '?tab=links' }">+ New</a>
-                  }
-                  <a class="btn light small" [routerLink]="['/m', m.id]" [queryParams]="{ project: p.id, back: '/projects/' + p.id + '?tab=links' }">Open</a>
-                </div>
-              </div>
-            }
+          <div class="bar tight">
+            <h2>Progress reports / IPC (running bills)</h2>
+            <a class="btn light" routerLink="/m/project.progress" [queryParams]="{ new: 1, project: p.id, back: '/projects/' + p.id + '?tab=progress' }">+ New IPC</a>
           </div>
-          <p class="help">A module not listed here, or greyed out once opened, isn't switched on for your workspace yet — ask an Owner to turn it on in Users → Modules.</p>
+          <p class="help">The whole BOQ loads as a running bill — rates come from the BOQ and can't be changed here, only quantity and remarks.</p>
+          @if (linkedError()) { <div class="msg error">{{ linkedError() }}</div> }
+          <div class="table-wrap"><table>
+            <thead><tr><th>IPC name / number</th><th>Date</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              @for (x of progressReports(); track x.id) {
+                <tr>
+                  <td><strong>{{ x.data.ipcNo || '—' }}</strong></td>
+                  <td>{{ x.data.date ? bs(x.data.date) + ' BS' : '—' }}</td>
+                  <td>{{ (x.status || '').toLowerCase() }}</td>
+                  <td><a class="btn light small" routerLink="/m/project.progress" [queryParams]="{ id: x.id, back: '/projects/' + p.id + '?tab=progress' }">Open</a></td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="empty">No progress report / IPC recorded for this project yet.</td></tr> }
+            </tbody>
+          </table></div>
+        </div>
+      }
+
+      <!-- DAILY SITE REPORTS (project.dailyReport) -->
+      @if (tab() === 'daily') {
+        <div class="panel">
+          <div class="bar tight">
+            <h2>Daily site reports</h2>
+            <a class="btn light" routerLink="/m/project.daily-report" [queryParams]="{ new: 1, project: p.id, back: '/projects/' + p.id + '?tab=daily' }">+ New report</a>
+          </div>
+          <p class="help">One row per day — weather, manpower, equipment, issues and material use.</p>
+          @if (linkedError()) { <div class="msg error">{{ linkedError() }}</div> }
+          <div class="table-wrap"><table>
+            <thead><tr><th>Date</th><th>Weather</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              @for (x of dailyReports(); track x.id) {
+                <tr>
+                  <td><strong>{{ x.data.date ? bs(x.data.date) + ' BS' : '—' }}</strong></td>
+                  <td>{{ x.data.weather || '—' }}</td>
+                  <td>{{ (x.status || '').toLowerCase() }}</td>
+                  <td><a class="btn light small" routerLink="/m/project.daily-report" [queryParams]="{ id: x.id, back: '/projects/' + p.id + '?tab=daily' }">Open</a></td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="empty">No daily site report recorded for this project yet.</td></tr> }
+            </tbody>
+          </table></div>
+        </div>
+      }
+
+      <!-- PETTY CONTRACTOR MANAGEMENT (showing this project's work orders — contractors/bills/issues are shared across projects, open the full module for those) -->
+      @if (tab() === 'petty') {
+        <div class="panel">
+          <div class="bar tight">
+            <h2>Petty contractor work orders</h2>
+            <a class="btn light" routerLink="/m/project.petty" [queryParams]="{ tab: 'project.workorder', new: 1, project: p.id, back: '/projects/' + p.id + '?tab=petty' }">+ New work order</a>
+          </div>
+          <p class="help">Work orders issued to petty contractors for this project. Contractors, bills and material issues are shared across all projects — open the full module below to manage those.</p>
+          @if (linkedError()) { <div class="msg error">{{ linkedError() }}</div> }
+          <div class="table-wrap"><table>
+            <thead><tr><th>Scope of work</th><th>Date</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              @for (x of workOrders(); track x.id) {
+                <tr>
+                  <td><strong>{{ x.data.scope || '—' }}</strong></td>
+                  <td>{{ x.data.date ? bs(x.data.date) + ' BS' : '—' }}</td>
+                  <td>{{ (x.status || '').toLowerCase() }}</td>
+                  <td><a class="btn light small" routerLink="/m/project.petty" [queryParams]="{ tab: 'project.workorder', id: x.id, back: '/projects/' + p.id + '?tab=petty' }">Open</a></td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="empty">No work order issued for this project yet.</td></tr> }
+            </tbody>
+          </table></div>
+          <p class="help"><a class="link" routerLink="/m/project.petty" [queryParams]="{ back: '/projects/' + p.id + '?tab=petty' }">Open the full Petty Contractor Management module →</a> (contractors, bills, materials issued).</p>
+        </div>
+      }
+
+      <!-- VARIANCE / S-CURVE (project.scurve) — report-only, no record list: open the chart, prefilled to this project -->
+      @if (tab() === 'scurve') {
+        <div class="panel">
+          <h2>Variance Chart / S-Curve</h2>
+          <p class="help">Planned progress (from the work schedule) against actual progress (from submitted/approved progress reports) for this project.</p>
+          <a class="btn gold" routerLink="/m/project.scurve" [queryParams]="{ project: p.id, back: '/projects/' + p.id + '?tab=scurve' }">Open the S-curve →</a>
         </div>
       }
     } @else if (!error()) { <div class="msg info">Loading project…</div> }
@@ -281,8 +347,6 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
     .help.tax { color: #b8860b; }
     textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 16px; }
-    .cards.linked { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-    .cards.linked .card .about { font-size: 13px; color: #4b5563; min-height: 36px; }
     .card { background: #fff; border: 1px solid #e1e3e6; border-radius: 12px; padding: 16px; }
     .card .label { color: #4b5563; font-size: 13px; }
     .card .value { font-size: 28px; font-weight: 800; color: #0a1f3d; margin: 6px 0; }
@@ -321,21 +385,18 @@ export class ProjectDetailPage {
   statuses = Object.keys(PROJECT_STATUS_LABEL);
   id = this.route.snapshot.paramMap.get('id')!;
 
-  // Nov 27 — "Linked modules" tab: the other active modules that work with one specific project,
-  // instead of making the user go find them in the sidebar. canCreate = false for report-only tabs
-  // (S-curve), which don't have a record to start, only a chart scoped to this project.
-  linkedModules = [
-    { id: 'project.progress', title: 'Progress Report Management', about: 'IPC / running bills for this project — the whole BOQ, previous / this bill / up-to-date.', canCreate: true },
-    { id: 'project.scurve', title: 'Variance Chart / S-Curve', about: 'Planned progress (work schedule) against actual progress (progress reports) for this project.', canCreate: false },
-    { id: 'project.daily-report', title: 'Daily Site Reporting', about: 'Daily site diary — weather, manpower, equipment, issues and material use.', canCreate: true },
-    { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders, bills and materials issued to them for this project.', canCreate: true },
-  ];
-
   p = signal<any | null>(null);
   boq = signal<any[]>([]);
   policies = signal<any[]>([]);
   polError = signal('');
-  tab = signal<'info' | 'boq' | 'guarantees' | 'insurance' | 'links'>((this.route.snapshot.queryParamMap.get('tab') as any) || 'info');
+  // Nov 27 follow-up — each linked module gets its own tab (like BOQ / Bank guarantees / Insurance),
+  // instead of one "Linked modules" hub tab. Best-effort: a failure loading any of these never
+  // blocks the rest of the project page, same as Insurance.
+  progressReports = signal<any[]>([]);
+  dailyReports = signal<any[]>([]);
+  workOrders = signal<any[]>([]);
+  linkedError = signal('');
+  tab = signal<'info' | 'boq' | 'guarantees' | 'insurance' | 'progress' | 'daily' | 'petty' | 'scurve'>((this.route.snapshot.queryParamMap.get('tab') as any) || 'info');
   error = signal('');
   okMsg = signal('');
   formError = signal('');
@@ -368,7 +429,7 @@ export class ProjectDetailPage {
   }
   editTotal() { return this.rows.reduce((t, r) => t + (this.amt(r) ?? 0), 0); }
   pretty(s: string) { return s ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ') : ''; }
-  setTab(t: 'info' | 'boq' | 'guarantees' | 'insurance' | 'links') {
+  setTab(t: 'info' | 'boq' | 'guarantees' | 'insurance' | 'progress' | 'daily' | 'petty' | 'scurve') {
     this.tab.set(t);
     this.router.navigate([], { queryParams: { tab: t }, replaceUrl: true });
   }
@@ -385,6 +446,7 @@ export class ProjectDetailPage {
       const b = await firstValueFrom(this.data.getBoq(this.id));
       this.boq.set(b.items);
       this.loadPolicies();
+      this.loadLinked();
     } catch (e) {
       this.error.set(errorText(e));
     }
@@ -394,6 +456,24 @@ export class ProjectDetailPage {
   async loadPolicies() {
     try { this.policies.set(await firstValueFrom(this.data.erpList('project.insurance', this.id))); this.polError.set(''); }
     catch (e) { this.policies.set([]); this.polError.set(errorText(e)); }
+  }
+
+  /** progress reports / daily site reports / work orders for this project's new tabs — same
+   *  best-effort pattern as loadPolicies(): never blocks the rest of the project page. */
+  async loadLinked() {
+    try {
+      const [prog, daily, wo] = await Promise.all([
+        firstValueFrom(this.data.erpList('project.progress', this.id)),
+        firstValueFrom(this.data.erpList('project.dailyReport', this.id)),
+        firstValueFrom(this.data.erpList('project.workorder', this.id)),
+      ]);
+      this.progressReports.set(prog);
+      this.dailyReports.set(daily);
+      this.workOrders.set(wo);
+      this.linkedError.set('');
+    } catch (e) {
+      this.linkedError.set(errorText(e));
+    }
   }
 
   async save() {

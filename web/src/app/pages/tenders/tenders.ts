@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe, TitleCasePipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DataService, errorText } from '../../core/data.service';
@@ -37,7 +37,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
 @Component({
   selector: 'app-tenders',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, TitleCasePipe, RouterLink, DateField, ImportPanel, PdfFill, EgpImport],
+  imports: [FormsModule, DecimalPipe, RouterLink, DateField, ImportPanel, PdfFill, EgpImport],
   template: `
     <div class="bar">
       <div>
@@ -265,7 +265,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
                 <tr>
                   <td><strong>{{ t.ifbNumber }}</strong></td>
                   <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }} @if (t.procurementCategory) { · {{ t.procurementCategory }} }</div></td>
-                  <td>{{ t.envelopeProcedure ? (t.envelopeProcedure | titlecase) : '—' }}</td>
+                  <td>{{ envelopeLabel(t.envelopeProcedure) }}</td>
                   <td>{{ both(t.deadlineDate) }}</td>
                   <td class="row-actions">
                     <a class="btn small" [routerLink]="['/tenders', t.id]">View →</a>
@@ -389,6 +389,11 @@ export class TendersPage {
     if (!confirm(`Mark ${t.ifbNumber} as Participated? It will move out of "To Participate" into "Participated Tenders".`)) return;
     this.data.updateTender(t.id, { status: 'participated' }).subscribe({ next: () => this.load(), error: (e) => this.loadError.set(errorText(e)) });
   }
+
+  // e-GP's raw envelope codes are SINGLE / TWO_ENVELOPE (confirmed live Nov 27) — match "two" as
+  // well as "double" so a two-envelope tender is never mislabelled as Single. Same fix as
+  // egp-import.ts / tender-detail.ts.
+  envelopeLabel(e: string) { return /double|two/i.test(e ?? '') ? 'Double' : /single/i.test(e ?? '') ? 'Single' : e ? e : '—'; }
   loading = signal(true);
   loadError = signal('');
   okMsg = signal('');
