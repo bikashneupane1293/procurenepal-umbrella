@@ -76,6 +76,10 @@ enum Role {
   SUPERVISOR
   HR_MANAGER
   VENDOR
+  // Task 26 (Nov 27 follow-up): can create/edit ERP records in any module they're given access to,
+  // but never delete one (see CAN_DELETE_ERP) — everything they post needs a director's check and
+  // the Owner's final approval before it counts as final (see data.__approval on ErpRecord).
+  DATA_ENTRY
 }
 
 // ==================== SUBSCRIPTION & FEATURE FLAGS ====================

@@ -166,7 +166,9 @@ import { nptToday } from '../../core/nepal-time';
           <h2>{{ d.tenant.name }}</h2>
           <div class="actions" style="margin-top:0">
             <button class="btn light" (click)="toggleActive(d.tenant)">{{ d.tenant.isActive ? 'Pause this workspace' : 'Reactivate this workspace' }}</button>
+            <button class="btn light" [disabled]="exportBusy()" (click)="exportTenant(d.tenant)">{{ exportBusy() ? 'Preparing…' : '⬇ Download all their data (Excel)' }}</button>
           </div>
+          @if (exportMsg()) { <p class="help">{{ exportMsg() }}</p> }
 
           <h3 style="margin-top:18px">Users</h3>
           <div class="table-wrap">
@@ -485,6 +487,23 @@ export class AdminPage {
     await this.data.adminToggleActive(tenant.id, !tenant.isActive);
     await this.refresh();
     if (this.selectedId()) await this.loadTenant(this.selectedId()!);
+  }
+
+  // Task 26: "a company is leaving, give them all their data in one Excel file" — Super Admin only.
+  exportBusy = signal(false);
+  exportMsg = signal('');
+  async exportTenant(tenant: any) {
+    this.exportBusy.set(true);
+    this.exportMsg.set('');
+    try {
+      const { exportTenantDump } = await import('../../core/sheets');
+      const r = await this.data.adminExportTenantData(tenant.id);
+      exportTenantDump(r.tenantName, r.data);
+      this.exportMsg.set(`✅ Downloaded: ${r.tables} table(s), ${r.rows} row(s).`);
+    } catch (e) {
+      this.exportMsg.set(errorText(e));
+    }
+    this.exportBusy.set(false);
   }
 
   async savePlan(tenantId: string) {

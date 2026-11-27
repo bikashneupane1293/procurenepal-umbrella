@@ -21,6 +21,12 @@ export class TenantsController {
     return this.tenants.getTenant(user.role, id);
   }
 
+  /** Task 26: "a company is leaving" — Super Admin downloads everything that tenant owns. */
+  @Get('tenants/:id/export')
+  exportData(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.tenants.exportTenantData(user.role, id);
+  }
+
   /** Module list + each plan's default modules, for the Admin Panel's checkboxes. */
   @Get('plans')
   plans(@CurrentUser() user: any) {

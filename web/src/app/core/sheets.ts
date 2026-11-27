@@ -378,3 +378,38 @@ export async function readBidsFile(file: File, tenders: any[], companies: any[],
   });
   return out;
 }
+
+// --- Task 26: "a company is leaving" — one Excel file, one sheet per table, straight from the
+// generic /admin/tenants/:id/export dump. No column list to maintain here either: each sheet's
+// columns are the union of keys across all of that table's rows, and anything that isn't a plain
+// string/number/date (e.g. ErpRecord's `data`/`lines` JSON) is written out as a JSON string so
+// nothing is lost, just not spread into its own columns.
+function flatCell(v: any): any {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) return v;
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+}
+function safeSheetName(name: string, used: Set<string>): string {
+  let n = name.replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || 'sheet';
+  let i = 2;
+  while (used.has(n)) { n = `${name.slice(0, 28)}~${i++}`; }
+  used.add(n);
+  return n;
+}
+export function exportTenantDump(tenantName: string, data: Record<string, any[]>) {
+  const wb = XLSX.utils.book_new();
+  const used = new Set<string>();
+  const tableNames = Object.keys(data).sort();
+  for (const table of tableNames) {
+    const rows = data[table];
+    if (!rows.length) continue;
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    const aoa = [cols, ...rows.map((r) => cols.map((c) => flatCell(r[c])))];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    autoWidth(ws, cols);
+    XLSX.utils.book_append_sheet(wb, ws, safeSheetName(table, used));
+  }
+  const safeName = tenantName.replace(/[^A-Za-z0-9]+/g, '_');
+  XLSX.writeFile(wb, `ProcureNepal_FullExport_${safeName}_${today()}.xlsx`);
+}

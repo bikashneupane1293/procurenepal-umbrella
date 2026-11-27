@@ -20,6 +20,7 @@ export class DataService {
   // ---------- Admin panel (Task 5c, Super Admin only) ----------
   adminTenants(): Promise<any[]> { return firstValueFrom(this.http.get<any[]>(`${API_URL}/admin/tenants`)); }
   adminTenant(id: string): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/tenants/${id}`)); }
+  adminExportTenantData(id: string): Promise<{ tenantName: string; data: Record<string, any[]>; tables: number; rows: number }> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/tenants/${id}/export`)); }
   adminCreateTenant(body: any): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants`, body)); }
   adminPlans(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/plans`)); }
   // ---------- Sign-in config, Google, Org ID sign-up (Task 12) ----------
@@ -259,6 +260,7 @@ export class DataService {
   erpUpdate(entity: string, id: string, body: any): Observable<any> { return this.http.patch(`${API_URL}/erp/records/${entity}/${id}`, body); }
   erpDelete(entity: string, id: string): Observable<any> { return this.http.delete(`${API_URL}/erp/records/${entity}/${id}`); }
   erpAction(name: string, body: any): Observable<any> { return this.http.post(`${API_URL}/erp/actions/${name}`, body); }
+  erpReview(entity: string, id: string, action: 'check' | 'approve' | 'reject', note?: string): Observable<any> { return this.http.post(`${API_URL}/erp/records/${entity}/${id}/review`, { action, note }); }
   erpReport(name: string, params: Record<string, string> = {}): Observable<any> {
     const q = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
     return this.http.get(`${API_URL}/erp/reports/${name}${q ? '?' + q : ''}`);

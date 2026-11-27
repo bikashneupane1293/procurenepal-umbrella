@@ -19,6 +19,7 @@ const ROLES: { value: string; label: string }[] = [
   { value: 'SUPERVISOR', label: 'Supervisor' },
   { value: 'HR_MANAGER', label: 'HR and Operations' },
   { value: 'VIEWER', label: 'Viewer (read only)' },
+  { value: 'DATA_ENTRY', label: 'Data Entry (can post, not delete — needs director + owner approval)' },
 ];
 const PASSWORD = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
 

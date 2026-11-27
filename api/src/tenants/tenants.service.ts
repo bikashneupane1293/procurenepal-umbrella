@@ -109,6 +109,37 @@ export class TenantsService {
   }
 
   /**
+   * Task 26 — "a company is leaving, give them all their data in one Excel file." Generic and
+   * read-only, same spirit as BackupService.dumpDatabase() but scoped to ONE tenant: finds every
+   * ordinary table that actually has a tenantId column (via information_schema, so nothing needs
+   * updating here as the schema grows) and reads only that tenant's rows from it. Tables with no
+   * tenantId column (platform-wide settings, etc.) are platform data, not this company's, so they
+   * are correctly left out. Returns plain data for the frontend to turn into one multi-sheet
+   * .xlsx (one sheet per table) with the existing SheetJS tooling already used elsewhere in the
+   * app — no new backend dependency needed.
+   */
+  async exportTenantData(role: string, id: string): Promise<{ tenantName: string; data: Record<string, any[]>; tables: number; rows: number }> {
+    this.requirePlatform(role);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id } });
+    if (!tenant) throw new NotFoundException('Workspace not found');
+    const cols: { table_name: string }[] = await this.prisma.$queryRawUnsafe(
+      `SELECT DISTINCT table_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name = 'tenantId' ORDER BY table_name`,
+    );
+    const data: Record<string, any[]> = {};
+    let rows = 0;
+    for (const { table_name } of cols) {
+      const quoted = `"${table_name.replace(/"/g, '""')}"`;
+      const r: any[] = await this.prisma.$queryRawUnsafe(`SELECT * FROM ${quoted} WHERE "tenantId" = $1`, id);
+      if (r.length) { data[table_name] = r; rows += r.length; }
+    }
+    // the Tenant row itself has no tenantId column (it IS the tenant) — include it explicitly
+    data['tenant'] = [tenant];
+    rows += 1;
+    return { tenantName: tenant.name, data, tables: Object.keys(data).length, rows };
+  }
+
+  /**
    * Records a plan for a workspace. This plan now also decides which ERP modules the workspace's
    * Owner can switch on (see PLAN_MODULES in access/module-registry.ts) — but no payment is
    * collected or verified here. Use it to record a plan you've agreed with the customer and (if

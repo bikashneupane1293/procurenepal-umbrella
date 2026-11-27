@@ -1,5 +1,5 @@
 // Demo controller + read-only guard for the public demo workspace (Task 15).
-import { CallHandler, Controller, ExecutionContext, ForbiddenException, HttpCode, Injectable, NestInterceptor, Post, UseGuards } from '@nestjs/common';
+import { CallHandler, Controller, ExecutionContext, ForbiddenException, HttpCode, Injectable, InternalServerErrorException, Logger, NestInterceptor, Post, UseGuards } from '@nestjs/common';
 import { from, switchMap } from 'rxjs';
 import { DemoService } from './demo.service';
 import { DigestService } from '../alerts/digest.service';
@@ -25,6 +25,7 @@ export class DemoReadOnlyInterceptor implements NestInterceptor {
 
 @Controller()
 export class DemoController {
+  private log = new Logger('DemoController');
   constructor(private demo: DemoService, private digest: DigestService, private egpSync: EgpAutoImportService, private backup: BackupService) {}
 
   /** Public: a read-only session in the sample workspace ("Try the demo" on the home page). */
@@ -52,10 +53,20 @@ export class DemoController {
   }
 
   /** Super Admin: run a database backup to Google Drive now (normally driven by cron-job.org
-   *  calling POST /backup/run with the shared secret — see backup.controller.ts). */
+   *  calling POST /backup/run with the shared secret — see backup.controller.ts). This is a
+   *  SEPARATE code path from that one (JWT-guarded, used by the Admin Panel button) — it needs
+   *  its own try/catch, which it was missing (the earlier hardening only covered the cron-job.org
+   *  route), so any failure here (most likely GOOGLE_SERVICE_ACCOUNT_B64 missing/malformed on
+   *  Render, the Drive folder not shared with the service account, or BACKUP_DRIVE_FOLDER_ID
+   *  wrong) showed up as a bare, opaque 500. */
   @Post('admin/backup/run') @HttpCode(200) @UseGuards(JwtAuthGuard)
   async runBackup(@CurrentUser() u: any) {
     if (u.role !== 'SUPER_ADMIN') throw new ForbiddenException('Super Admin only');
-    return this.backup.run();
+    try {
+      return await this.backup.run();
+    } catch (err: any) {
+      this.log.error(`admin backup run failed: ${err?.message}`, err?.stack);
+      throw new InternalServerErrorException(`Backup failed: ${err?.message ?? 'unknown error'}`);
+    }
   }
 }

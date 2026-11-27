@@ -194,8 +194,13 @@ export class ShellLayout {
     const soonId = url.startsWith('/soon/') ? url.split('/')[2] : null;
     const key = soonId ? MENU.find((m) => m.items.some((i) => i.id === soonId))?.key : moduleOfRoute(url.split('?')[0]);
     if (key) {
-      this.open.set(new Set([key]));
-      try { localStorage.setItem(OPEN_KEY, JSON.stringify([key])); } catch { /* storage blocked */ }
+      // Opens the section you navigated into IN ADDITION to whatever was already open
+      // (rather than collapsing every other section) — people keep several sections
+      // expanded at once and found it impractical to have them all snap shut on every click.
+      const s = new Set(this.open());
+      s.add(key);
+      this.open.set(s);
+      try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch { /* storage blocked */ }
     }
     setTimeout(() => this.scrollActiveIntoView(), 60);
   }

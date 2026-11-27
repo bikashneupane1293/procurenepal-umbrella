@@ -28,4 +28,5 @@ export class ErpController {
   @Post('records/:entity') create(@CurrentUser() u: any, @Param('entity') e: string, @Body() body: any) { return this.erp.create(u, e, body); }
   @Patch('records/:entity/:id') update(@CurrentUser() u: any, @Param('entity') e: string, @Param('id') id: string, @Body() body: any) { return this.erp.update(u, e, id, body); }
   @Delete('records/:entity/:id') remove(@CurrentUser() u: any, @Param('entity') e: string, @Param('id') id: string) { return this.erp.remove(u, e, id); }
+  @Post('records/:entity/:id/review') review(@CurrentUser() u: any, @Param('entity') e: string, @Param('id') id: string, @Body() body: { action: 'check' | 'approve' | 'reject'; note?: string }) { return this.erp.review(u, e, id, body?.action, body?.note); }
 }

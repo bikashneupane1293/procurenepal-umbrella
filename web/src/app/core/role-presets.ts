@@ -10,5 +10,6 @@ export const ROLE_MODULES: Record<string, string[]> = {
   SUPERVISOR: ['project', 'fleet'],
   HR_MANAGER: ['hr', 'fleet'],
   VIEWER: [],
+  DATA_ENTRY: [],
 };
 export const presetFor = (role: string) => ROLE_MODULES[role] ?? [];

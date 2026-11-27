@@ -67,6 +67,9 @@ export const USER_VIEW_ROLES = ['OWNER', 'SUPER_ADMIN', 'DIRECTOR'];
 export const ASSIGNABLE_ROLES = [
   'OWNER', 'DIRECTOR', 'PROJECT_DIRECTOR', 'PROCUREMENT_OFFICER', 'ACCOUNTANT',
   'STORE_MANAGER', 'SITE_ENGINEER', 'SUPERVISOR', 'HR_MANAGER', 'VIEWER',
+  // Task 26: posts data in any module it's given, never deletes, everything it posts needs a
+  // director's check then the Owner's final approval (see erp.registry.ts CAN_CHECK_ERP / CAN_APPROVE_ERP).
+  'DATA_ENTRY',
 ];
 /**
  * Standard modules per role (Task 15) — used when an Owner adds a person without choosing modules,
@@ -83,6 +86,7 @@ export const ROLE_MODULES: Record<string, string[]> = {
   SUPERVISOR: ['project', 'fleet'],
   HR_MANAGER: ['hr', 'fleet'],
   VIEWER: [],
+  DATA_ENTRY: [],
 };
 /** Roles that may see the workspace's activity log (Task 15) */
 export const ACTIVITY_VIEW_ROLES = ['OWNER', 'SUPER_ADMIN', 'DIRECTOR'];

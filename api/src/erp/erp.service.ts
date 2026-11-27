@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessService } from '../access/access.service';
-import { CAN_DELETE_ERP, ENTITIES, EntityDef, entityDef, FieldDef, MENUS, menuDef, moduleOf, REPORT_MODULE, STOCK_ENTITIES } from './erp.registry';
+import { CAN_APPROVE_ERP, CAN_CHECK_ERP, CAN_DELETE_ERP, ENTITIES, EntityDef, entityDef, FieldDef, MENUS, menuDef, moduleOf, NEEDS_APPROVAL_ROLES, REPORT_MODULE, STOCK_ENTITIES } from './erp.registry';
 import { nptDate, nptDaysBetween, nptToday } from '../common/nepal-time';
 import { checkFills, consumptionUnit, FuelFill } from './fuel-check';
 
@@ -498,10 +498,46 @@ export class ErpService {
     const m = await this.validate(user.tenantId, def, body, null);
     await this.before(user.tenantId, def, m, null);
     const total = this.totals(def, m.data, m.lines);
+    // Task 26: a Data Entry user's record starts "pending" — a department/module director must
+    // check it, then the Owner (or Super Admin) gives the final approval, before it's final.
+    // Stored inside `data` itself (no schema change) so every entity gets this for free.
+    if (NEEDS_APPROVAL_ROLES.includes(user.role)) {
+      m.data = { ...m.data, __approval: { state: 'pending', createdBy: user.userId, createdAt: new Date().toISOString() } };
+    }
     const r = await this.prisma.erpRecord.create({
       data: { tenantId: user.tenantId, entity: def.key, number: def.series ? await this.nextNumber(user.tenantId, def) : null, status: m.status, data: m.data, lines: m.lines ?? undefined, createdBy: user.userId, ...this.columns(m.data, total) },
     });
     await this.after(user.tenantId, def.key, r);
+    return (await this.decorate(user.tenantId, def, [r]))[0];
+  }
+
+  /** Task 26: director "check" or Owner/Super-Admin "approve"/"reject" on a Data-Entry-posted
+   *  record. Reject can happen at either stage and sends it back to `rejected` with a note so the
+   *  Data Entry user knows what to fix (nothing is deleted — they edit and it goes to Check again
+   *  automatically, see the re-check rule below). */
+  async review(user: ErpUser, key: string, id: string, action: 'check' | 'approve' | 'reject', note?: string) {
+    const def = await this.def(user, key);
+    const cur: any = await this.prisma.erpRecord.findFirst({ where: { id, tenantId: user.tenantId, entity: key } });
+    if (!cur) throw new NotFoundException(`${def.one} not found or access denied`);
+    const approval = (cur.data as any)?.__approval;
+    if (!approval) throw new BadRequestException('This record was not posted by a Data Entry user — there is nothing to review');
+    if (action === 'check') {
+      if (!CAN_CHECK_ERP.includes(user.role)) throw new ForbiddenException('Only a Director or the Owner can check a Data Entry record');
+      if (approval.state !== 'pending') throw new BadRequestException(`Already ${approval.state}`);
+      approval.state = 'checked'; approval.checkedBy = user.userId; approval.checkedAt = new Date().toISOString();
+    } else if (action === 'approve') {
+      if (!CAN_APPROVE_ERP.includes(user.role)) throw new ForbiddenException('Only the workspace Owner or Super Admin can give final approval');
+      if (!['pending', 'checked'].includes(approval.state)) throw new BadRequestException(`Already ${approval.state}`);
+      approval.state = 'approved'; approval.approvedBy = user.userId; approval.approvedAt = new Date().toISOString();
+    } else if (action === 'reject') {
+      if (!CAN_CHECK_ERP.includes(user.role)) throw new ForbiddenException('Only a Director or the Owner can reject a Data Entry record');
+      if (!['pending', 'checked'].includes(approval.state)) throw new BadRequestException(`Already ${approval.state}`);
+      approval.state = 'rejected'; approval.rejectedBy = user.userId; approval.rejectedAt = new Date().toISOString(); approval.note = note || null;
+    } else {
+      throw new BadRequestException('Unknown review action');
+    }
+    const data = { ...(cur.data as any), __approval: approval };
+    const r = await this.prisma.erpRecord.update({ where: { id }, data: { data } });
     return (await this.decorate(user.tenantId, def, [r]))[0];
   }
 
@@ -519,6 +555,12 @@ export class ErpService {
       body = { ...body, lines: body.lines.map((l: any, i: number) => ({ ...Object.fromEntries(keep.map((k) => [k, cur.lines[i]?.[k]])), ...l })) };
     }
     const m = await this.validate(user.tenantId, def, body, cur);
+    // Task 26: editing a rejected (or pending) Data-Entry record resends it for review instead of
+    // silently keeping the old reviewer's decision attached to new content.
+    const priorApproval = (cur.data as any)?.__approval;
+    if (priorApproval && body?.data !== undefined) {
+      m.data = { ...m.data, __approval: { state: 'pending', createdBy: priorApproval.createdBy, createdAt: priorApproval.createdAt, editedAt: new Date().toISOString() } };
+    }
     await this.before(user.tenantId, def, m, cur);
     const total = this.totals(def, m.data, m.lines);
     const r = await this.prisma.erpRecord.update({ where: { id }, data: { status: m.status, data: m.data, lines: m.lines ?? undefined, ...this.columns(m.data, total) } });

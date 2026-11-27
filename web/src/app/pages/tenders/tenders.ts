@@ -228,7 +228,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
         <p class="help">Tenders you're actively preparing a bid for — added by hand, or picked up from the eGP Tenders feed below.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th class="num">Estimate (NPR)</th><th></th></tr></thead>
+            <thead><tr><th class="sortable" (click)="sortToggle('tp','ifb')">IFB No. <span class="sarr">{{ sortArrow('tp','ifb') }}</span></th><th class="sortable" (click)="sortToggle('tp','project')">Project <span class="sarr">{{ sortArrow('tp','project') }}</span></th><th class="sortable" (click)="sortToggle('tp','deadline')">Deadline <span class="sarr">{{ sortArrow('tp','deadline') }}</span></th><th class="sortable num" (click)="sortToggle('tp','estimate')">Estimate (NPR) <span class="sarr">{{ sortArrow('tp','estimate') }}</span></th><th></th></tr></thead>
             <tbody>
               @for (t of toParticipate(); track t.id) {
                 <tr>
@@ -259,7 +259,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
         <p class="help">Synced automatically from the government e-GP site, morning and every 6 hours — no need to click Import. Pick one up into "To Participate" when you decide to bid.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>IFB No.</th><th>Project</th><th>Envelope</th><th>Deadline</th><th></th></tr></thead>
+            <thead><tr><th class="sortable" (click)="sortToggle('egp','ifb')">IFB No. <span class="sarr">{{ sortArrow('egp','ifb') }}</span></th><th class="sortable" (click)="sortToggle('egp','project')">Project <span class="sarr">{{ sortArrow('egp','project') }}</span></th><th class="sortable" (click)="sortToggle('egp','envelope')">Envelope <span class="sarr">{{ sortArrow('egp','envelope') }}</span></th><th class="sortable" (click)="sortToggle('egp','deadline')">Deadline <span class="sarr">{{ sortArrow('egp','deadline') }}</span></th><th></th></tr></thead>
             <tbody>
               @for (t of egpFeed(); track t.id) {
                 <tr>
@@ -286,7 +286,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
         <p class="help">Submitted and waiting on the award decision.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th></th></tr></thead>
+            <thead><tr><th class="sortable" (click)="sortToggle('part','ifb')">IFB No. <span class="sarr">{{ sortArrow('part','ifb') }}</span></th><th class="sortable" (click)="sortToggle('part','project')">Project <span class="sarr">{{ sortArrow('part','project') }}</span></th><th class="sortable" (click)="sortToggle('part','deadline')">Deadline <span class="sarr">{{ sortArrow('part','deadline') }}</span></th><th></th></tr></thead>
             <tbody>
               @for (t of participated(); track t.id) {
                 <tr>
@@ -310,7 +310,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
           @if (showOther()) {
             <div class="table-wrap" style="margin-top:10px">
               <table>
-                <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th class="num">Estimate (NPR)</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th class="sortable" (click)="sortToggle('other','ifb')">IFB No. <span class="sarr">{{ sortArrow('other','ifb') }}</span></th><th class="sortable" (click)="sortToggle('other','project')">Project <span class="sarr">{{ sortArrow('other','project') }}</span></th><th class="sortable" (click)="sortToggle('other','deadline')">Deadline <span class="sarr">{{ sortArrow('other','deadline') }}</span></th><th class="sortable num" (click)="sortToggle('other','estimate')">Estimate (NPR) <span class="sarr">{{ sortArrow('other','estimate') }}</span></th><th class="sortable" (click)="sortToggle('other','status')">Status <span class="sarr">{{ sortArrow('other','status') }}</span></th><th></th></tr></thead>
                 <tbody>
                   @for (t of otherTenders(); track t.id) {
                     <tr>
@@ -335,6 +335,9 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
     }
   `,
   styles: [UI_STYLES, `
+    th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+    th.sortable:hover { color: #1e5bb8; }
+    th.sortable .sarr { font-size: 11px; opacity: .55; margin-left: 2px; }
     .bar.tight { margin-bottom: 4px; }
     .bar.tight h2 { margin: 0; font-size: 16px; }
     .linkish { background: none; border: 0; color: #1e5bb8; cursor: pointer; font-size: 13px; padding: 0; text-decoration: underline; }
@@ -373,12 +376,45 @@ export class TendersPage {
   // Nov 27 redesign: three working sections carved out of the one tenders list, plus a catch-all
   // for anything already in a closed/other state so nothing silently disappears from view.
   showOther = signal(false);
-  toParticipate = computed(() => this.tenders().filter((t) => t.tracking && t.status === 'active'));
-  egpFeed = computed(() => this.tenders().filter((t) => t.source === 'egp' && !t.tracking));
-  participated = computed(() => this.tenders().filter((t) => t.status === 'participated'));
+  // Quick-access column sorting (per table) — click a header to sort by it, click again to flip
+  // direction, a third click clears it back to the natural (newest-first) order.
+  private sortState = signal<Record<string, { key: string; dir: 1 | -1 } | null>>({});
+  private sortGetters: Record<string, Record<string, (t: any) => any>> = {
+    tp: { ifb: (t) => t.ifbNumber, project: (t) => t.projectTitle, deadline: (t) => t.deadlineDate, estimate: (t) => t.boqAmount ?? -Infinity },
+    egp: { ifb: (t) => t.ifbNumber, project: (t) => t.projectTitle, envelope: (t) => this.envelopeLabel(t.envelopeProcedure), deadline: (t) => t.deadlineDate },
+    part: { ifb: (t) => t.ifbNumber, project: (t) => t.projectTitle, deadline: (t) => t.deadlineDate },
+    other: { ifb: (t) => t.ifbNumber, project: (t) => t.projectTitle, deadline: (t) => t.deadlineDate, estimate: (t) => t.boqAmount ?? -Infinity, status: (t) => t.status },
+  };
+  sortToggle(table: string, key: string) {
+    const cur = this.sortState()[table];
+    const next: { key: string; dir: 1 | -1 } | null =
+      !cur || cur.key !== key ? { key, dir: 1 } : cur.dir === 1 ? { key, dir: -1 } : null;
+    this.sortState.set({ ...this.sortState(), [table]: next });
+  }
+  sortArrow(table: string, key: string): string {
+    const cur = this.sortState()[table];
+    if (!cur || cur.key !== key) return '↕';
+    return cur.dir === 1 ? '↑' : '↓';
+  }
+  private sorted(table: string, rows: any[]): any[] {
+    const st = this.sortState()[table];
+    if (!st) return rows;
+    const get = this.sortGetters[table][st.key];
+    return [...rows].sort((a, b) => {
+      const av = get(a), bv = get(b);
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv));
+      return cmp * st.dir;
+    });
+  }
+  toParticipate = computed(() => this.sorted('tp', this.tenders().filter((t) => t.tracking && t.status === 'active')));
+  egpFeed = computed(() => this.sorted('egp', this.tenders().filter((t) => t.source === 'egp' && !t.tracking)));
+  participated = computed(() => this.sorted('part', this.tenders().filter((t) => t.status === 'participated')));
   otherTenders = computed(() => {
-    const shown = new Set([...this.toParticipate(), ...this.egpFeed(), ...this.participated()].map((t) => t.id));
-    return this.tenders().filter((t) => !shown.has(t.id));
+    const shown = new Set([...this.tenders().filter((t) => t.tracking && t.status === 'active'), ...this.tenders().filter((t) => t.source === 'egp' && !t.tracking), ...this.tenders().filter((t) => t.status === 'participated')].map((t) => t.id));
+    return this.sorted('other', this.tenders().filter((t) => !shown.has(t.id)));
   });
 
   trackTender(t: any) {

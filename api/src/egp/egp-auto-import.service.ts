@@ -58,7 +58,10 @@ export class EgpAutoImportService implements OnModuleInit, OnModuleDestroy {
     let synced = 0, created = 0, errors = 0;
     for (const t of tenants) {
       const tm = await this.access.tenantModules(t.id);
-      if (!tm['bolpatra.tenders']) continue;
+      // tenantModules() keys by the TOP-LEVEL module ('bolpatra'), not an item id like
+      // 'bolpatra.tenders' — the old check here always read undefined and skipped every tenant,
+      // which is why "Run e-GP sync now" always reported 0 workspaces checked.
+      if (!tm['bolpatra']) continue;
       try {
         const r = await this.egp.syncOpenTenders(t.id);
         synced++;

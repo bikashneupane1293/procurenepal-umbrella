@@ -371,3 +371,12 @@ export const REPORT_MODULE: Record<string, string> = {
 /** documents that move stock */
 export const STOCK_ENTITIES = ['proc.grn', 'proc.transfer', 'proc.dispatch', 'proc.return', 'project.petty-issue'];
 export const CAN_DELETE_ERP = ['OWNER', 'SUPER_ADMIN', 'DIRECTOR'];
+
+// Task 26 — Data Entry role + two-stage approval (Nov 27 follow-up): a DATA_ENTRY user may
+// create/edit records but never delete (DATA_ENTRY is deliberately absent from CAN_DELETE_ERP
+// above). Everything a DATA_ENTRY user posts starts life needing review: first the department /
+// module director "checks" it, then the workspace Owner (or Super Admin) gives the final
+// approval. Stored in the record's own `data.__approval` — no schema change needed.
+export const CAN_CHECK_ERP = ['DIRECTOR', 'PROJECT_DIRECTOR', 'OWNER', 'SUPER_ADMIN'];
+export const CAN_APPROVE_ERP = ['OWNER', 'SUPER_ADMIN'];
+export const NEEDS_APPROVAL_ROLES = ['DATA_ENTRY'];

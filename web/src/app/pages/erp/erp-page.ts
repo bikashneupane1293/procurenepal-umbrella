@@ -11,6 +11,7 @@ import { BoqSheet, SheetInfo } from '../../shared/boq-sheet';
 import { adToBs } from '../../core/nepali-date';
 import type { SheetRow } from '../../core/sheets';
 import { nptToday } from '../../core/nepal-time';
+import { AuthService } from '../../core/auth.service';
 
 const loadSheets = () => import('../../core/erp-sheets');
 type Opt = { id: string; label: string; extra?: any };
@@ -57,7 +58,8 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
           <form class="panel edit" (ngSubmit)="save()">
             <div class="bar tight">
               <h2>{{ cur() ? (cur().number || ('Edit ' + def().one)) : ('New ' + def().one) }}
-                @if (cur()?.status) { <span class="st" [class]="'st ' + cur().status">{{ nice(cur().status) }}</span> }</h2>
+                @if (cur()?.status) { <span class="st" [class]="'st ' + cur().status">{{ nice(cur().status) }}</span> }
+                @if (approval(cur()); as ap) { <span class="st approval" [class]="'st approval ' + ap.state">{{ approvalLabel(ap) }}</span> }</h2>
               <button type="button" class="btn light small" (click)="close()">Close</button>
             </div>
             @if (cur()?.alert) { <div class="msg warnm">⚠ {{ cur().alert }}</div> }
@@ -132,6 +134,11 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
               <button class="btn" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
               @for (a of actions(); track a.key) { <button type="button" class="btn light" (click)="act(a.key, { id: cur().id })" [disabled]="saving()">{{ a.label }}</button> }
               @if (cur() && menu().canDelete) { <button class="btn danger" type="button" (click)="confirmDel.set(true)">Delete</button> }
+              @if (cur() && approval(cur()); as ap) {
+                @if (ap.state === 'pending' && canCheck) { <button class="btn gold" type="button" [disabled]="reviewBusy()" (click)="review('check')">✔️ Mark checked</button> }
+                @if ((ap.state === 'pending' || ap.state === 'checked') && canApprove) { <button class="btn gold" type="button" [disabled]="reviewBusy()" (click)="review('approve')">✅ Approve</button> }
+                @if ((ap.state === 'pending' || ap.state === 'checked') && canCheck) { <button class="btn light" type="button" [disabled]="reviewBusy()" (click)="review('reject')">✖ Reject</button> }
+              }
             </div>
             @if (confirmDel()) {
               <div class="msg error">Delete this {{ def().one }}? This cannot be undone.
@@ -168,7 +175,7 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
                     }
                     @if (hasTotal()) { <td class="num">{{ r.total != null ? (r.total | number: '1.0-2') : '' }}</td> }
                     @if (def().statuses) { <td><span class="st" [class]="'st ' + r.status">{{ nice(r.status) }}</span></td> }
-                    <td><button class="btn light small" (click)="open(r.id)">Open</button></td>
+                    <td>@if (approval(r); as ap) { <span class="st approval small" [class]="'st approval small ' + ap.state" [title]="approvalLabel(ap)">{{ ap.state }}</span> }<button class="btn light small" (click)="open(r.id)">Open</button></td>
                   </tr>
                 } @empty { <tr><td [attr.colspan]="listCols().length + 4" class="empty">Nothing here yet. Click <strong>+ New {{ def().one }}</strong> or import the Excel template.</td></tr> }
               </tbody>
@@ -266,6 +273,12 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
     .st.ACTIVE, .st.POSTED, .st.APPROVED, .st.RECEIVED, .st.PAID, .st.ACHIEVED, .st.DONE, .st.SETTLED, .st.AWARDED, .st.ISSUED { background: #dcfce7; color: #15803d; }
     .st.DRAFT, .st.SUBMITTED, .st.SENT, .st.PARTIAL, .st.PLANNED, .st.PENDING, .st.OPEN { background: #fef5e0; color: #8a6508; }
     .st.REJECTED, .st.CANCELLED, .st.OVERDUE, .st.LEFT, .st.SOLD, .st.CLOSED { background: #f3f4f6; color: #6b7280; }
+    .st.approval { margin-left: 6px; }
+    .st.approval.small { margin-left: 0; margin-right: 6px; text-transform: capitalize; }
+    .st.approval.pending { background: #fef5e0; color: #8a6508; }
+    .st.approval.checked { background: #e0ecff; color: #1e40af; }
+    .st.approval.approved { background: #dcfce7; color: #15803d; }
+    .st.approval.rejected { background: #fee2e2; color: #991b1b; }
     .al { font-size: 12px; color: #8a6508; margin-top: 2px; }
     .msg.warnm { background: #fef5e0; border: 1px solid #f5d98a; color: #6b4e06; }
     tr.sel td { background: #fffbeb; }
@@ -293,6 +306,34 @@ export class ErpPage {
   private data = inject(DataService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private auth = inject(AuthService);
+
+  // Task 26: Data Entry approval — who may check / give final approval, read off the current
+  // user's role (server re-checks all of this; these only drive which buttons are shown).
+  private role = this.auth.getUser()?.role;
+  canCheck = ['DIRECTOR', 'PROJECT_DIRECTOR', 'OWNER', 'SUPER_ADMIN'].includes(this.role);
+  canApprove = ['OWNER', 'SUPER_ADMIN'].includes(this.role);
+  approval(r: any): any { return r?.data?.__approval ?? null; }
+  approvalLabel(a: any): string {
+    if (!a) return '';
+    return { pending: '⏳ Awaiting director check', checked: '✔️ Checked — awaiting Owner approval', approved: '✅ Approved', rejected: '✖ Rejected' }[a.state as string] ?? a.state;
+  }
+  reviewBusy = signal(false);
+  async review(action: 'check' | 'approve' | 'reject') {
+    const note = action === 'reject' ? (prompt('What needs to be fixed?') ?? '') : undefined;
+    if (action === 'reject' && note === '') return; // cancelled
+    this.reviewBusy.set(true);
+    this.formError.set('');
+    try {
+      const r = await firstValueFrom(this.data.erpReview(this.tab().entity, this.cur().id, action, note));
+      this.cur.set(r);
+      this.okMsg.set(action === 'check' ? '✔️ Checked — sent to the Owner for final approval.' : action === 'approve' ? '✅ Approved.' : '✖ Rejected and sent back.');
+      await this.load();
+    } catch (e) {
+      this.formError.set(errorText(e));
+    }
+    this.reviewBusy.set(false);
+  }
 
   menu = signal<any | null>(null);
   tabIx = signal(0);
