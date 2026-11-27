@@ -19,9 +19,10 @@ export interface EgpDoc { id: string; kind: string; egpKind: string; title: stri
 export interface EgpBrief {
   id: string; reference: string; title: string; office: string; location: string; category: string;
   method: string; contractType: string; status: string; publishAt: string | null; deadline: string | null; opensAt: string | null;
+  envelope: string; fiscalYear: string;
 }
 export interface EgpTender extends EgpBrief {
-  officeAddress: string; envelope: string; fiscalYear: string; currency: string; description: string;
+  officeAddress: string; currency: string; description: string;
   prebidAt: string | null; amendments: number; documents: EgpDoc[]; egpUrl: string;
 }
 
@@ -43,6 +44,7 @@ export function briefFromEgp(r: any): EgpBrief {
     id: s(r.id), reference: s(r.reference), title: s(r.title), office: s(r.office_name), location: s(r.location),
     category: s(r.category_name || r.category), method: s(r.method), contractType: s(r.contract_type_name || r.contract_type),
     status: s(r.status), publishAt: d(r.publish_at), deadline: d(r.deadline), opensAt: d(r.opens_at),
+    envelope: s(r.envelope_mode), fiscalYear: s(r.fiscal_year),
   };
 }
 
@@ -63,7 +65,7 @@ export function tenderFromEgp(r: any, base: string): EgpTender {
     for (const x of Array.isArray(a?.documents) ? a.documents : []) add({ ...x, kind: x.kind || 'AMENDMENT' }, 'AMENDMENT');
   }
   return {
-    ...briefFromEgp(r), officeAddress: s(r.office_address), envelope: s(r.envelope_mode), fiscalYear: s(r.fiscal_year),
+    ...briefFromEgp(r), officeAddress: s(r.office_address),
     currency: s(r.currency) || 'NPR', description: s(r.description), prebidAt: d(r.prebid_at),
     amendments: Array.isArray(r.amendments) ? r.amendments.length : 0, documents: docs, egpUrl: `${base}/projects/${s(r.id)}`,
   };
@@ -195,24 +197,49 @@ export class EgpService {
    * Creates the tender (or refreshes the one with the same IFB number) and keeps its documents.
    * Existing values the user typed are never overwritten — only the e-GP id, dates and empty fields.
    */
-  async import(tenantId: string, userId: string, input: string) {
-    const e = await this.detail(input);
-    if (!e.reference || !e.title || !e.deadline) throw new BadGatewayException('e-GP returned this tender without an IFB number, title or deadline.');
+  /** Create-or-refresh the Tender row only — no document handling. Shared by import() (below,
+   *  which also fetches documents) and syncOpenTenders() (the scheduled job, metadata only —
+   *  see that method for why documents are deliberately left for the user to fetch on demand).
+   *  Caller must have already checked e.reference/e.title/e.deadline are non-empty. */
+  private async upsertTenderRow(tenantId: string, e: EgpTender, trackingOnCreate = false): Promise<{ tender: any; created: boolean }> {
     let tender: any = await this.prisma.tender.findUnique({ where: { tenantId_ifbNumber: { tenantId, ifbNumber: e.reference } } });
     const created = !tender;
     if (created) {
       tender = await this.prisma.tender.create({ data: {
         tenantId, ifbNumber: e.reference, projectTitle: e.title, procuringEntity: e.office || null,
-        publicationDate: e.publishAt ? new Date(e.publishAt) : null, deadlineDate: new Date(e.deadline),
+        publicationDate: e.publishAt ? new Date(e.publishAt) : null, deadlineDate: new Date(e.deadline!),
         source: 'egp', status: 'active', egpId: e.id, notes: egpNotes(e),
+        procurementCategory: e.category || null, contractType: e.contractType || null, procurementMethod: e.method || null,
+        envelopeProcedure: e.envelope || null, fiscalYear: e.fiscalYear || null, bidCurrency: e.currency || null,
+        projectLocation: e.location || null,
+        // A tender someone explicitly imported (paste a link/IFB) is something they chose to work
+        // on, so it starts tracked ("To Participate"); one picked up by the background e-GP sync
+        // starts untracked, just sitting in the raw "eGP Tenders" feed until the user picks it up.
+        tracking: trackingOnCreate,
       } as any });
     } else {
-      const data: any = { egpId: e.id, deadlineDate: new Date(e.deadline) }; // a deadline extension on e-GP wins
+      const data: any = { egpId: e.id, deadlineDate: new Date(e.deadline!) }; // a deadline extension on e-GP wins
       if (!tender.procuringEntity && e.office) data.procuringEntity = e.office;
       if (!tender.publicationDate && e.publishAt) data.publicationDate = new Date(e.publishAt);
       if (!tender.notes) data.notes = egpNotes(e);
+      // Informational metadata only — safe to backfill whenever e-GP has it and our own record doesn't.
+      if (!tender.procurementCategory && e.category) data.procurementCategory = e.category;
+      if (!tender.contractType && e.contractType) data.contractType = e.contractType;
+      if (!tender.procurementMethod && e.method) data.procurementMethod = e.method;
+      if (!tender.envelopeProcedure && e.envelope) data.envelopeProcedure = e.envelope;
+      if (!tender.fiscalYear && e.fiscalYear) data.fiscalYear = e.fiscalYear;
+      if (!tender.bidCurrency && e.currency) data.bidCurrency = e.currency;
+      if (!tender.projectLocation && e.location) data.projectLocation = e.location;
       tender = await this.prisma.tender.update({ where: { id: tender.id }, data });
     }
+    return { tender, created };
+  }
+
+  async import(tenantId: string, userId: string, input: string) {
+    const e = await this.detail(input);
+    if (!e.reference || !e.title || !e.deadline) throw new BadGatewayException('e-GP returned this tender without an IFB number, title or deadline.');
+    const { tender: created0, created } = await this.upsertTenderRow(tenantId, e, true);
+    let tender = created0;
 
     const storage = this.storage.enabled();
     const have = await this.docs.existing(tenantId, tender.id);
@@ -240,5 +267,36 @@ export class EgpService {
       }
     }
     return { tender, created, storage, documents: saved, alreadySaved: kept, errors, egp: e };
+  }
+
+  /**
+   * Scheduled auto-import (Nov 27 follow-up): brings in tenders newly published on e-GP since the
+   * last run, metadata only — no document download, so it's cheap enough to run several times a
+   * day and never touches R2/storage. A tender's actual bidding documents are still fetched only
+   * when someone opens it and uses "🔄 Refresh from e-GP" (or imports it by hand), same as before.
+   * Only ever adds rows for OPEN (deadline not yet passed) e-GP tenders this tenant doesn't have yet
+   * — never re-touches one already in the workspace, so nothing a user typed is ever overwritten.
+   */
+  async syncOpenTenders(tenantId: string, maxNew = 150): Promise<{ openOnEgp: number; alreadyHave: number; newFound: number; created: number; errors: number }> {
+    await this.list({ open: '1', pageSize: 100 }); // ensures this.listCache is loaded/fresh (15-min cache)
+    const now = Date.now();
+    const open = (this.listCache?.rows ?? []).filter((r) => !r.deadline || +new Date(r.deadline) >= now);
+    const have = new Set(
+      (await this.prisma.tender.findMany({ where: { tenantId, source: 'egp' }, select: { ifbNumber: true } })).map((t: any) => t.ifbNumber),
+    );
+    const fresh = open.filter((r) => !have.has(r.reference)).slice(0, maxNew);
+    let created = 0, errors = 0;
+    for (const brief of fresh) {
+      try {
+        const e = await this.detail(brief.id);
+        if (!e.reference || !e.title || !e.deadline) { errors++; continue; }
+        const r = await this.upsertTenderRow(tenantId, e);
+        if (r.created) created++;
+      } catch (err: any) {
+        errors++;
+        this.log.warn(`auto-import of ${brief.reference} for tenant ${tenantId} failed: ${err?.message}`);
+      }
+    }
+    return { openOnEgp: open.length, alreadyHave: have.size, newFound: fresh.length, created, errors };
   }
 }

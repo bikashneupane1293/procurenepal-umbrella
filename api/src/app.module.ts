@@ -26,6 +26,7 @@ import { MailModule } from './mail/mail.module';
 import { StaffModule } from './staff/staff.module';
 import { StorageModule } from './storage/storage.module';
 import { EgpModule } from './egp/egp.module';
+import { BackupModule } from './backup/backup.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { EgpModule } from './egp/egp.module';
     TenderModule,
     StorageModule,
     EgpModule,
+    BackupModule,
     AccessModule,
     PricingModule,
     MailModule,

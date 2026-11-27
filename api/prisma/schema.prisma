@@ -214,6 +214,10 @@ model Tender {
   reqMinProduction  Decimal? @db.Decimal(15, 2)
   status            String   @default("active")
   source            String   @default("manual")
+  // Nov 27 follow-up — Tenders page redesign: separates the raw e-GP feed ("eGP Tenders", every
+  // synced tender) from the user's own working pipeline ("To Participate" = tracking && active;
+  // status "participated" = moved out to the separate Participated Tenders list, before award).
+  tracking          Boolean  @default(true)
   // Phase 6.4A — qualification engine v2
   contractPeriodMonths Int?
   reqBidCapacity    Decimal? @db.Decimal(15, 2)
@@ -231,6 +235,15 @@ model Tender {
   bidValidityDays   Int?
   // Task 5 - auto-read bid document: a draft checklist for the user to verify, never an approval
   readinessChecklist Json?
+  // Nov 27 follow-up — richer e-GP metadata (filled from e-GP on import when empty; shown on the
+  // tender page as "Project details", matching the fields bolpatra.gov.np itself shows)
+  procurementCategory String?
+  contractType        String?
+  procurementMethod   String?
+  envelopeProcedure   String?
+  fiscalYear          String?
+  bidCurrency         String?
+  projectLocation     String?
   bids              Bid[]
   guarantees        BankGuarantee[]
   projects          Project[]

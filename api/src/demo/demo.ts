@@ -3,6 +3,8 @@ import { CallHandler, Controller, ExecutionContext, ForbiddenException, HttpCode
 import { from, switchMap } from 'rxjs';
 import { DemoService } from './demo.service';
 import { DigestService } from '../alerts/digest.service';
+import { EgpAutoImportService } from '../egp/egp-auto-import.service';
+import { BackupService } from '../backup/backup.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -23,7 +25,7 @@ export class DemoReadOnlyInterceptor implements NestInterceptor {
 
 @Controller()
 export class DemoController {
-  constructor(private demo: DemoService, private digest: DigestService) {}
+  constructor(private demo: DemoService, private digest: DigestService, private egpSync: EgpAutoImportService, private backup: BackupService) {}
 
   /** Public: a read-only session in the sample workspace ("Try the demo" on the home page). */
   @Post('demo/session') @HttpCode(200)
@@ -40,5 +42,20 @@ export class DemoController {
   async runDigest(@CurrentUser() u: any) {
     if (u.role !== 'SUPER_ADMIN') throw new ForbiddenException('Super Admin only');
     return this.digest.run();
+  }
+
+  /** Super Admin: run the e-GP auto-import now (normally 00:00 / 06:00 / 12:00 / 18:00 Nepal Time). */
+  @Post('admin/egp-sync/run') @HttpCode(200) @UseGuards(JwtAuthGuard)
+  async runEgpSync(@CurrentUser() u: any) {
+    if (u.role !== 'SUPER_ADMIN') throw new ForbiddenException('Super Admin only');
+    return this.egpSync.run();
+  }
+
+  /** Super Admin: run a database backup to Google Drive now (normally driven by cron-job.org
+   *  calling POST /backup/run with the shared secret — see backup.controller.ts). */
+  @Post('admin/backup/run') @HttpCode(200) @UseGuards(JwtAuthGuard)
+  async runBackup(@CurrentUser() u: any) {
+    if (u.role !== 'SUPER_ADMIN') throw new ForbiddenException('Super Admin only');
+    return this.backup.run();
   }
 }

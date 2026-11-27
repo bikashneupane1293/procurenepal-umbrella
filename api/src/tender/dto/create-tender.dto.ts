@@ -159,9 +159,15 @@ export class CreateTenderDto {
   @IsOptional()
   ruleSetId?: string;
 
-  @IsIn(['active', 'submitted', 'won', 'lost', 'cancelled', 'archived'])
+  @IsIn(['active', 'participated', 'submitted', 'won', 'lost', 'cancelled', 'archived'])
   @IsOptional()
   status?: string;
+
+  // Nov 27 follow-up — Tenders page redesign: true = in "To Participate" / already tracked by the
+  // user; false = still just sitting in the raw "eGP Tenders" feed, not yet picked up.
+  @IsBoolean()
+  @IsOptional()
+  tracking?: boolean;
 
   @IsString()
   @IsOptional()
@@ -187,4 +193,14 @@ export class CreateTenderDto {
   // Task 5 — draft checklist from reading the bid document PDF; the user reviews every item
   @IsOptional()
   readinessChecklist?: any;
+
+  // Nov 27 follow-up — richer e-GP metadata, shown as "Project details" on the tender page.
+  // Filled automatically on e-GP import when empty; editable here too for manually-entered tenders.
+  @IsString() @IsOptional() procurementCategory?: string;
+  @IsString() @IsOptional() contractType?: string;
+  @IsString() @IsOptional() procurementMethod?: string;
+  @IsString() @IsOptional() envelopeProcedure?: string;
+  @IsString() @IsOptional() fiscalYear?: string;
+  @IsString() @IsOptional() bidCurrency?: string;
+  @IsString() @IsOptional() projectLocation?: string;
 }

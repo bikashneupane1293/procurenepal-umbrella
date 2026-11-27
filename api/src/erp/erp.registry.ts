@@ -343,8 +343,9 @@ export const MENUS: MenuDef[] = [
   { id: 'bolpatra.litigation', title: 'Litigation History', about: 'Pending and resolved court / arbitration cases, per company — part of the bidder profile.', tabs: [E('bolpatra.litigation')] },
   { id: 'bolpatra.bidder-profile', title: 'Bidder Profile', about: 'One place for a company\'s whole qualification picture — staff, equipment, financials and litigation — for Bolpatra bid preparation.', tabs: [P('bidder-profile', 'Bidder profile', companyParam)] },
   { id: 'project.reporting', title: 'Overall Project Reporting', about: 'All projects at a glance.', tabs: [P('portfolio', 'Portfolio')] },
-  { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders and bills.', tabs: [E('project.petty'), E('project.workorder'), E('project.pettybill')] },
-  { id: 'project.petty-inventory', title: 'Petty Contractor Inventory', about: 'Materials issued to petty contractors from the site warehouse.', tabs: [E('project.petty-issue'), P('petty-materials', 'Issued per contractor')] },
+  // Nov 27 follow-up: Petty Contractor Inventory folded in as a tab here (it conceptually belongs
+  // under Procurement & Inventory, but is kept with its own contractors rather than a separate menu).
+  { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders, bills, and materials issued to them from the site warehouse.', tabs: [E('project.petty'), E('project.workorder'), E('project.pettybill'), E('project.petty-issue'), P('petty-materials', 'Issued per contractor')] },
   { id: 'project.site-warehouse', title: 'Site Warehouse Management', about: 'The same warehouses and stock as Procurement & Inventory.', tabs: stockTabs },
   { id: 'project.norms', title: 'Norms Ratio Management', about: 'Material and labour norms per work item.', tabs: [E('project.norm')], superAdminOnly: true },
   { id: 'bank.loans', title: 'Loan Management and Amortization', about: 'Loans, repayments and the amortization schedule.', tabs: [E('bank.loan'), P('amortization', 'Amortization schedule', [{ k: 'loan', label: 'Loan', ref: 'bank.loan', req: true }])] },

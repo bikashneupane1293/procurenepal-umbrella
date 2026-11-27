@@ -3,6 +3,8 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ErpModule } from '../erp/erp.module';
 import { AuthModule } from '../auth/auth.module';
+import { EgpModule } from '../egp/egp.module';
+import { BackupModule } from '../backup/backup.module';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AlertsService } from './alerts.service';
@@ -22,7 +24,7 @@ export class AlertsController {
 
 /** Task 15: Today alerts, 7:00 AM email, activity log, public demo. */
 @Module({
-  imports: [PrismaModule, ErpModule, AuthModule],
+  imports: [PrismaModule, ErpModule, AuthModule, EgpModule, BackupModule],
   controllers: [AlertsController, ActivityController, DemoController, PreferencesController],
   providers: [
     AlertsService, DigestService, DemoService, PreferencesService,

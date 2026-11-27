@@ -30,6 +30,8 @@ export class TenderService {
       'reqSimilarCount', 'similarDescription', 'reqActivity', 'reqMinProduction',
       'isComplexWork', 'awardMethod', 'ruleSetId', 'status', 'notes', 'source',
       'bidSecurityAmount', 'bidValidityDays',
+      'procurementCategory', 'contractType', 'procurementMethod', 'envelopeProcedure',
+      'fiscalYear', 'bidCurrency', 'projectLocation', 'tracking',
     ] as const;
     if ((dto as any).readinessChecklist !== undefined) d.readinessChecklist = (dto as any).readinessChecklist;
     for (const k of copy) if ((dto as any)[k] !== undefined) d[k] = (dto as any)[k];

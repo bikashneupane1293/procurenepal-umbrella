@@ -313,6 +313,8 @@ export class ErpPage {
   lines: any[] = [];
   private optCache = signal<Record<string, Opt[]>>({});
   private menuId = '';
+  /** ?project=<id> on the address — scopes the list to one project (linked from the project page) */
+  projectId = '';
 
   listCols = computed(() => this.def().fields.filter((f: any) => f.list));
   hasTotal = computed(() => this.rows().some((r) => r.total != null));
@@ -409,6 +411,7 @@ export class ErpPage {
       const m = await firstValueFrom(this.data.erpMenu(id));
       if (this.menuId !== id) return;
       const q = this.route.snapshot.queryParamMap;
+      this.projectId = q.get('project') ?? '';
       const want = q.get('tab');
       const ix = want ? m.tabs.findIndex((t: any) => t.entity === want || t.report === want) : 0;
       this.menu.set(m);
@@ -439,6 +442,9 @@ export class ErpPage {
     this.repMsg.set('');
     this.rp = {};
     const t = this.tab();
+    // ?project=<id> on the address (linked from the project page) also pre-fills a report's own
+    // "Project" parameter, so opening e.g. the S-curve from a project goes straight to its chart.
+    if (t?.kind === 'report' && this.projectId && (t.params ?? []).some((p: any) => p.k === 'project')) this.rp['project'] = this.projectId;
     await Promise.all([...new Set(this.refsOf(t))].map((r) => this.loadOpts(r)));
     if (t?.kind === 'entity') await this.load();
     else if (t?.kind === 'report') await this.runReport();
@@ -447,7 +453,7 @@ export class ErpPage {
 
   async load() {
     this.loading.set(true);
-    try { this.rows.set(await firstValueFrom(this.data.erpList(this.tab().entity))); } catch (e) { this.error.set(errorText(e)); }
+    try { this.rows.set(await firstValueFrom(this.data.erpList(this.tab().entity, this.projectId || undefined))); } catch (e) { this.error.set(errorText(e)); }
     this.loading.set(false);
   }
 

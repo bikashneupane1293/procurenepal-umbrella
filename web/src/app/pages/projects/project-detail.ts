@@ -56,6 +56,7 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
         <button [class.on]="tab() === 'boq'" (click)="setTab('boq')">BOQ ({{ p.boqCount }})</button>
         <button [class.on]="tab() === 'guarantees'" (click)="setTab('guarantees')">Bank guarantees ({{ p.guarantees.length }})</button>
         <button [class.on]="tab() === 'insurance'" (click)="setTab('insurance')">Insurance policies ({{ policies().length }})</button>
+        <button [class.on]="tab() === 'links'" (click)="setTab('links')">Linked modules</button>
       </nav>
 
       <!-- INFORMATION -->
@@ -242,6 +243,28 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
           </table></div>
         </div>
       }
+
+      @if (tab() === 'links') {
+        <div class="panel">
+          <h2>Linked modules</h2>
+          <p class="help">Other active modules that work with this specific project. "+ New" starts a new record already linked to {{ p.ifbNumber || p.projectName || 'this project' }}; "Open" shows just this project's records (or chart, for S-curve).</p>
+          <div class="cards linked">
+            @for (m of linkedModules; track m.id) {
+              <div class="card">
+                <div class="label">{{ m.title }}</div>
+                <p class="about">{{ m.about }}</p>
+                <div class="tools">
+                  @if (m.canCreate) {
+                    <a class="btn light small" [routerLink]="['/m', m.id]" [queryParams]="{ new: 1, project: p.id, back: '/projects/' + p.id + '?tab=links' }">+ New</a>
+                  }
+                  <a class="btn light small" [routerLink]="['/m', m.id]" [queryParams]="{ project: p.id, back: '/projects/' + p.id + '?tab=links' }">Open</a>
+                </div>
+              </div>
+            }
+          </div>
+          <p class="help">A module not listed here, or greyed out once opened, isn't switched on for your workspace yet — ask an Owner to turn it on in Users → Modules.</p>
+        </div>
+      }
     } @else if (!error()) { <div class="msg info">Loading project…</div> }
   `,
   styles: [UI_STYLES, `
@@ -258,6 +281,8 @@ interface BoqRow { itemNo: string; description: string; unit: string; quantity: 
     .help.tax { color: #b8860b; }
     textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .cards.linked { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .cards.linked .card .about { font-size: 13px; color: #4b5563; min-height: 36px; }
     .card { background: #fff; border: 1px solid #e1e3e6; border-radius: 12px; padding: 16px; }
     .card .label { color: #4b5563; font-size: 13px; }
     .card .value { font-size: 28px; font-weight: 800; color: #0a1f3d; margin: 6px 0; }
@@ -296,11 +321,21 @@ export class ProjectDetailPage {
   statuses = Object.keys(PROJECT_STATUS_LABEL);
   id = this.route.snapshot.paramMap.get('id')!;
 
+  // Nov 27 — "Linked modules" tab: the other active modules that work with one specific project,
+  // instead of making the user go find them in the sidebar. canCreate = false for report-only tabs
+  // (S-curve), which don't have a record to start, only a chart scoped to this project.
+  linkedModules = [
+    { id: 'project.progress', title: 'Progress Report Management', about: 'IPC / running bills for this project — the whole BOQ, previous / this bill / up-to-date.', canCreate: true },
+    { id: 'project.scurve', title: 'Variance Chart / S-Curve', about: 'Planned progress (work schedule) against actual progress (progress reports) for this project.', canCreate: false },
+    { id: 'project.daily-report', title: 'Daily Site Reporting', about: 'Daily site diary — weather, manpower, equipment, issues and material use.', canCreate: true },
+    { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders, bills and materials issued to them for this project.', canCreate: true },
+  ];
+
   p = signal<any | null>(null);
   boq = signal<any[]>([]);
   policies = signal<any[]>([]);
   polError = signal('');
-  tab = signal<'info' | 'boq' | 'guarantees' | 'insurance'>((this.route.snapshot.queryParamMap.get('tab') as any) || 'info');
+  tab = signal<'info' | 'boq' | 'guarantees' | 'insurance' | 'links'>((this.route.snapshot.queryParamMap.get('tab') as any) || 'info');
   error = signal('');
   okMsg = signal('');
   formError = signal('');
@@ -333,7 +368,7 @@ export class ProjectDetailPage {
   }
   editTotal() { return this.rows.reduce((t, r) => t + (this.amt(r) ?? 0), 0); }
   pretty(s: string) { return s ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ') : ''; }
-  setTab(t: 'info' | 'boq' | 'guarantees' | 'insurance') {
+  setTab(t: 'info' | 'boq' | 'guarantees' | 'insurance' | 'links') {
     this.tab.set(t);
     this.router.navigate([], { queryParams: { tab: t }, replaceUrl: true });
   }

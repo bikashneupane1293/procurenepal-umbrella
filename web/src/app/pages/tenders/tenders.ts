@@ -1,5 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DataService, errorText } from '../../core/data.service';
@@ -37,7 +37,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
 @Component({
   selector: 'app-tenders',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink, DateField, ImportPanel, PdfFill, EgpImport],
+  imports: [FormsModule, DecimalPipe, TitleCasePipe, RouterLink, DateField, ImportPanel, PdfFill, EgpImport],
   template: `
     <div class="bar">
       <div>
@@ -60,7 +60,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
     }
 
     @if (showEgp()) { <app-egp-import (imported)="onEgpImported($event)" (closed)="showEgp.set(false)" /> }
-    @if (egpDone(); as e) { <div class="msg ok">✅ {{ e.created ? 'Added' : 'Updated' }} {{ e.ifb }} from e-GP. <a class="link" [routerLink]="['/tenders', e.id]">Open the tender →</a></div> }
+    @if (egpDone(); as e) { <div class="msg ok">✅ {{ e.created ? 'Added' : 'Updated' }} {{ e.ifb }} from e-GP.@if (e.autoRead) { Reading the bidding document and posting its checklist now — } <a class="link" [routerLink]="['/tenders', e.id]" [queryParams]="e.autoRead ? { autoRead: 1 } : {}">Open the tender →</a></div> }
 
     @if (okMsg()) { <div class="msg ok">{{ okMsg() }}</div> }
 
@@ -214,39 +214,130 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
       </div>
     }
 
-    <div class="panel">
-      @if (loading()) {
-        <div class="msg info">Loading tenders… (the first load can take up to a minute while the server wakes up)</div>
-      } @else if (loadError()) {
-        <div class="msg error">{{ loadError() }} <a class="link" (click)="load()">Try again</a></div>
-      } @else {
+    @if (loading()) {
+      <div class="msg info">Loading tenders… (the first load can take up to a minute while the server wakes up)</div>
+    } @else if (loadError()) {
+      <div class="msg error">{{ loadError() }} <a class="link" (click)="load()">Try again</a></div>
+    } @else {
+      <!-- Nov 27 redesign: "To Participate" (your own working pipeline) and "eGP Tenders" (the
+           auto-synced government feed) as the two main sections, with Participated Tenders split
+           out below once you've committed to one, and anything else (submitted/won/lost/etc.)
+           tucked away so nothing from before this redesign goes missing. -->
+      <div class="panel">
+        <div class="bar tight"><h2>📝 To Participate ({{ toParticipate().length }})</h2></div>
+        <p class="help">Tenders you're actively preparing a bid for — added by hand, or picked up from the eGP Tenders feed below.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th class="num">Estimate (NPR)</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th class="num">Estimate (NPR)</th><th></th></tr></thead>
             <tbody>
-              @for (t of tenders(); track t.id) {
+              @for (t of toParticipate(); track t.id) {
                 <tr>
-                  <td><strong>{{ t.ifbNumber }}</strong></td>
+                  <td><strong>{{ t.ifbNumber }}</strong>@if (t.source === 'egp') { <span class="tag">eGP</span> }</td>
                   <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }} @if (t.projectType) { · {{ t.projectType }} }</div></td>
                   <td>{{ both(t.deadlineDate) }}</td>
                   <td class="num">{{ t.boqAmount != null ? (num(t.boqAmount) | number: '1.0-0') : '—' }}</td>
-                  <td><span class="tag" [class.green]="t.status === 'won'" [class.gold]="t.status === 'active'">{{ t.status }}</span></td>
                   <td class="row-actions">
                     <a class="btn small" [routerLink]="['/tenders', t.id]">Check qualification →</a>
+                    <button class="btn gold small" (click)="markParticipated(t)" title="Move to Participated Tenders once you've actually submitted">✅ Participated</button>
                     <button class="btn light small" (click)="openEdit(t)">Edit</button>
                     @if (canDelete) { <button class="btn danger" (click)="confirmDel.set(t)">Delete</button> }
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="6" class="empty">No tenders yet. Click <strong>+ Add Tender</strong> and copy the requirements from the bid document.</td></tr>
+                <tr><td colspan="5" class="empty">Nothing here yet. Click <strong>+ Add Tender</strong>, or pick one up from eGP Tenders below.</td></tr>
               }
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div class="panel">
+        <div class="bar tight">
+          <h2>⬇ eGP Tenders ({{ egpFeed().length }})</h2>
+          <button class="btn light" (click)="showEgp.set(!showEgp())">➕ Import one directly</button>
+        </div>
+        <p class="help">Synced automatically from the government e-GP site, morning and every 6 hours — no need to click Import. Pick one up into "To Participate" when you decide to bid.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>IFB No.</th><th>Project</th><th>Envelope</th><th>Deadline</th><th></th></tr></thead>
+            <tbody>
+              @for (t of egpFeed(); track t.id) {
+                <tr>
+                  <td><strong>{{ t.ifbNumber }}</strong></td>
+                  <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }} @if (t.procurementCategory) { · {{ t.procurementCategory }} }</div></td>
+                  <td>{{ t.envelopeProcedure ? (t.envelopeProcedure | titlecase) : '—' }}</td>
+                  <td>{{ both(t.deadlineDate) }}</td>
+                  <td class="row-actions">
+                    <a class="btn small" [routerLink]="['/tenders', t.id]">View →</a>
+                    <button class="btn gold small" (click)="trackTender(t)">+ Track to participate</button>
+                    @if (canDelete) { <button class="btn danger" (click)="confirmDel.set(t)">Delete</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="empty">Nothing open on e-GP yet — the next sync runs at 00:00 / 06:00 / 12:00 / 18:00 Nepal Time.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="bar tight"><h2>✅ Participated Tenders ({{ participated().length }})</h2></div>
+        <p class="help">Submitted and waiting on the award decision.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th></th></tr></thead>
+            <tbody>
+              @for (t of participated(); track t.id) {
+                <tr>
+                  <td><strong>{{ t.ifbNumber }}</strong></td>
+                  <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }}</div></td>
+                  <td>{{ both(t.deadlineDate) }}</td>
+                  <td class="row-actions">
+                    <a class="btn small" [routerLink]="['/tenders', t.id]">Open →</a>
+                    <button class="btn light small" (click)="openEdit(t)">Set result (won / lost)</button>
+                  </td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="empty">None yet.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      @if (otherTenders().length) {
+        <div class="panel">
+          <button class="linkish" (click)="showOther.set(!showOther())">{{ showOther() ? 'Hide' : 'Show' }} other tenders ({{ otherTenders().length }}) — submitted / won / lost / cancelled / archived</button>
+          @if (showOther()) {
+            <div class="table-wrap" style="margin-top:10px">
+              <table>
+                <thead><tr><th>IFB No.</th><th>Project</th><th>Deadline</th><th class="num">Estimate (NPR)</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  @for (t of otherTenders(); track t.id) {
+                    <tr>
+                      <td><strong>{{ t.ifbNumber }}</strong></td>
+                      <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }}</div></td>
+                      <td>{{ both(t.deadlineDate) }}</td>
+                      <td class="num">{{ t.boqAmount != null ? (num(t.boqAmount) | number: '1.0-0') : '—' }}</td>
+                      <td><span class="tag" [class.green]="t.status === 'won'">{{ t.status }}</span></td>
+                      <td class="row-actions">
+                        <a class="btn small" [routerLink]="['/tenders', t.id]">Open →</a>
+                        <button class="btn light small" (click)="openEdit(t)">Edit</button>
+                        @if (canDelete) { <button class="btn danger" (click)="confirmDel.set(t)">Delete</button> }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
       }
-    </div>
+    }
   `,
   styles: [UI_STYLES, `
+    .bar.tight { margin-bottom: 4px; }
+    .bar.tight h2 { margin: 0; font-size: 16px; }
+    .linkish { background: none; border: 0; color: #1e5bb8; cursor: pointer; font-size: 13px; padding: 0; text-decoration: underline; }
     h3 { font-size: 14px; color: #b8860b; text-transform: uppercase; letter-spacing: .04em; margin: 22px 0 10px; padding-top: 14px; border-top: 1px solid #eef0f2; }
     form h3:first-of-type { border-top: 0; padding-top: 0; margin-top: 4px; }
     h4 { font-size: 13px; color: #1e3a5f; margin: 18px 0 8px; }
@@ -279,6 +370,25 @@ export class TendersPage {
   criteriaFields = CRITERIA_FIELDS;
 
   tenders = signal<any[]>([]);
+  // Nov 27 redesign: three working sections carved out of the one tenders list, plus a catch-all
+  // for anything already in a closed/other state so nothing silently disappears from view.
+  showOther = signal(false);
+  toParticipate = computed(() => this.tenders().filter((t) => t.tracking && t.status === 'active'));
+  egpFeed = computed(() => this.tenders().filter((t) => t.source === 'egp' && !t.tracking));
+  participated = computed(() => this.tenders().filter((t) => t.status === 'participated'));
+  otherTenders = computed(() => {
+    const shown = new Set([...this.toParticipate(), ...this.egpFeed(), ...this.participated()].map((t) => t.id));
+    return this.tenders().filter((t) => !shown.has(t.id));
+  });
+
+  trackTender(t: any) {
+    this.data.updateTender(t.id, { tracking: true }).subscribe({ next: () => this.load(), error: (e) => this.loadError.set(errorText(e)) });
+  }
+
+  markParticipated(t: any) {
+    if (!confirm(`Mark ${t.ifbNumber} as Participated? It will move out of "To Participate" into "Participated Tenders".`)) return;
+    this.data.updateTender(t.id, { status: 'participated' }).subscribe({ next: () => this.load(), error: (e) => this.loadError.set(errorText(e)) });
+  }
   loading = signal(true);
   loadError = signal('');
   okMsg = signal('');
@@ -383,9 +493,12 @@ export class TendersPage {
 
   // ---------- Import from e-GP (Task 18) ----------
   showEgp = signal(false);
-  egpDone = signal<{ id: string; ifb: string; created: boolean } | null>(null);
+  egpDone = signal<{ id: string; ifb: string; created: boolean; autoRead: boolean } | null>(null);
   onEgpImported(r: any) {
-    this.egpDone.set({ id: r.tender.id, ifb: r.tender.ifbNumber, created: r.created });
+    // New tender + a bidding document just got saved: offer to jump straight in and have the
+    // checklist auto-read, instead of making the user click "📋 Read" + "Save" by hand.
+    const autoRead = !!r.created && (r.documents ?? []).some((d: any) => d.kind === 'BIDDING_DOCUMENT');
+    this.egpDone.set({ id: r.tender.id, ifb: r.tender.ifbNumber, created: r.created, autoRead });
     this.load();
   }
 

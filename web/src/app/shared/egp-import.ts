@@ -39,26 +39,39 @@ import { daysLeftNpt } from '../core/egp-dates';
       @if (list(); as l) {
         <p class="muted">{{ l.matched }} open tender{{ l.matched === 1 ? '' : 's' }} match · {{ l.totalOnEgp }} published on e-GP · list as of {{ l.fetchedAt | date: 'HH:mm' }}</p>
         <div class="table-wrap"><table class="egp">
-          <thead><tr><th>IFB / Title</th><th>Office · Location</th><th>Deadline</th><th></th></tr></thead>
+          <thead><tr><th>IFB / Title</th><th>Office · Location</th><th class="sortable" (click)="toggleEnvelopeSort()" title="Click to sort by envelope procedure">Envelope {{ envSortIcon() }}</th><th>Deadline</th><th></th></tr></thead>
           <tbody>
-            @for (t of l.results; track t.id) {
+            @for (t of sortedResults(l.results); track t.id) {
               <tr>
                 <td><div class="ref">{{ t.reference }}</div><strong>{{ t.title }}</strong><div class="muted">{{ t.category }} · {{ t.method }} · {{ t.contractType }}</div></td>
                 <td>{{ t.office }}<div class="muted">{{ t.location }}</div></td>
+                <td><span class="tag" [class.double]="isDouble(t.envelope)">{{ envelopeLabel(t.envelope) }}</span></td>
                 <td class="nowrap">{{ t.deadline | date: 'yyyy-MM-dd' : '+0545' }}<div class="muted">{{ daysLeft(t.deadline) }}</div></td>
                 <td class="acts">
                   <a class="btn light small" [href]="'https://bolpatra.gov.np/projects/' + t.id" target="_blank" rel="noopener">e-GP ↗</a>
                   <button class="btn gold small" (click)="importOne(t.id)" [disabled]="!!busy()">Import</button>
                 </td>
               </tr>
-            } @empty { <tr><td colspan="4" class="muted">Nothing matches.</td></tr> }
+            } @empty { <tr><td colspan="5" class="muted">Nothing matches.</td></tr> }
           </tbody>
         </table></div>
         @if (l.matched > l.pageSize) {
           <div class="pager">
-            <button class="btn light small" (click)="search(l.page - 1)" [disabled]="l.page <= 1 || listBusy()">← Previous</button>
-            <span class="muted">Page {{ l.page }} of {{ pages(l) }}</span>
-            <button class="btn light small" (click)="search(l.page + 1)" [disabled]="l.page >= pages(l) || listBusy()">Next →</button>
+            <span class="muted">({{ l.matched }} tender{{ l.matched === 1 ? '' : 's' }})</span>
+            <div class="pagenums">
+              <button class="btn light small" (click)="search(l.page - 1)" [disabled]="l.page <= 1 || listBusy()">Previous</button>
+              @for (p of pageNumbers(l); track p) {
+                @if (p === -1) { <span class="ellipsis">…</span> }
+                @else { <button class="btn small" [class.light]="p !== l.page" (click)="search(p)" [disabled]="listBusy()">{{ p }}</button> }
+              }
+              <button class="btn light small" (click)="search(l.page + 1)" [disabled]="l.page >= pages(l) || listBusy()">Next</button>
+            </div>
+            <div class="goto">
+              <span class="muted">Go to page</span>
+              <span class="muted">Page {{ l.page }} of {{ pages(l) }}</span>
+              <input type="number" min="1" [max]="pages(l)" [(ngModel)]="gotoPage" (keydown.enter)="jumpToPage(l)" style="width:70px" aria-label="Go to page number" />
+              <button class="btn light small" (click)="jumpToPage(l)" [disabled]="listBusy()">Go</button>
+            </div>
           </div>
         }
       } @else if (!listBusy() && !listError()) {
@@ -90,6 +103,9 @@ import { daysLeftNpt } from '../core/egp-dates';
     th { text-align: left; padding: 9px 10px; background: #e8eef6; color: #0a1f3d; font-weight: 700; white-space: nowrap; }
     td { padding: 9px 10px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
     .ref { font-family: ui-monospace, monospace; font-size: 12px; color: #1e3a5f; }
+    th.sortable { cursor: pointer; user-select: none; }
+    .tag { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 7px; font-size: 12px; white-space: nowrap; }
+    .tag.double { background: #fef5e0; border-color: #f5d98a; color: #8a6508; }
     .muted { color: #6b7280; font-size: 12px; }
     .nowrap { white-space: nowrap; }
     .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
@@ -100,7 +116,11 @@ import { daysLeftNpt } from '../core/egp-dates';
       table.egp td { border: 0; padding: 4px 8px; }
       .acts { justify-content: flex-start; }
     }
-    .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 10px; }
+    .pager { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: center; margin-top: 10px; }
+    .pagenums { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .goto { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .goto input { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; }
+    .ellipsis { color: #9ca3af; padding: 0 2px; }
   `],
 })
 export class EgpImport {
@@ -122,6 +142,45 @@ export class EgpImport {
 
   daysLeft = daysLeftNpt;
   pages(l: any) { return Math.max(1, Math.ceil(l.matched / l.pageSize)); }
+  gotoPage: number | null = null;
+
+  jumpToPage(l: any) {
+    const n = Math.round(Number(this.gotoPage));
+    if (!n || n < 1) return;
+    this.search(Math.min(Math.max(1, n), this.pages(l)));
+    this.gotoPage = null;
+  }
+
+  /** Page numbers to show around the current page, e.g. 1 … 4 5 [6] 7 8 … 104 — -1 marks an ellipsis gap. */
+  pageNumbers(l: any): number[] {
+    const total = this.pages(l), cur = l.page, span = 2;
+    const out: number[] = [1];
+    let last = 1;
+    for (let p = Math.max(2, cur - span); p <= Math.min(total - 1, cur + span); p++) {
+      if (p - last > 1) out.push(-1);
+      out.push(p);
+      last = p;
+    }
+    if (total > 1) {
+      if (total - last > 1) out.push(-1);
+      out.push(total);
+    }
+    return out;
+  }
+
+  // Envelope procedure (Single/Double) — a quick, in-page sort on the current page of results.
+  envSortDir = signal<'' | 'asc' | 'desc'>('');
+  envelopeLabel(e: string) { return /double/i.test(e ?? '') ? 'Double envelope' : e ? 'Single envelope' : '—'; }
+  isDouble(e: string) { return /double/i.test(e ?? ''); }
+  envSortIcon() { return this.envSortDir() === 'asc' ? '▲' : this.envSortDir() === 'desc' ? '▼' : '↕'; }
+  toggleEnvelopeSort() { this.envSortDir.set(this.envSortDir() === 'asc' ? 'desc' : this.envSortDir() === 'desc' ? '' : 'asc'); }
+  sortedResults(rows: any[]) {
+    const dir = this.envSortDir();
+    if (!dir || !rows) return rows;
+    const rank = (e: string) => (this.isDouble(e) ? 1 : 0);
+    const sorted = [...rows].sort((a, b) => rank(a.envelope) - rank(b.envelope));
+    return dir === 'desc' ? sorted.reverse() : sorted;
+  }
 
   async search(page: number) {
     this.listBusy.set(true); this.listError.set('');

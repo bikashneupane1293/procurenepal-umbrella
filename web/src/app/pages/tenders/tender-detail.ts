@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,6 +20,7 @@ import { findAnchorTableInPdf, checklistFromDocumentTable, DocumentTableResult }
 import { PdfViewer } from '../../shared/pdf-viewer';
 // Task 18: documents kept with the tender (file storage) + e-GP refresh
 import { TenderDocuments, OpenedDocument } from '../../shared/tender-documents';
+import { fetchAsFile } from '../../core/tender-files';
 
 const loadReport = () => import('../../core/report');
 
@@ -28,7 +29,7 @@ interface JvRow { companyId: string; share: number | null; }
 @Component({
   selector: 'app-tender-detail',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink, QualResult, PdfViewer, TenderDocuments],
+  imports: [FormsModule, DecimalPipe, TitleCasePipe, RouterLink, QualResult, PdfViewer, TenderDocuments],
   template: `
     <div class="bar no-print">
       <div>
@@ -49,6 +50,22 @@ interface JvRow { companyId: string; share: number | null; }
     @if (tender(); as t) {
       <h1>{{ t.ifbNumber }}</h1>
       <p class="sub">{{ t.projectTitle }}@if (t.procuringEntity) { · {{ t.procuringEntity }} }</p>
+
+      @if (t.procurementCategory || t.contractType || t.procurementMethod || t.envelopeProcedure || t.fiscalYear || t.projectLocation) {
+        <div class="panel no-print">
+          <h2>Project details</h2>
+          <div class="facts">
+            @if (t.procuringEntity) { <div><span>Public entity</span><strong>{{ t.procuringEntity }}</strong></div> }
+            @if (t.procurementCategory) { <div><span>Procurement category</span><strong>{{ t.procurementCategory }}</strong></div> }
+            @if (t.contractType) { <div><span>Contract type</span><strong>{{ t.contractType }}</strong></div> }
+            @if (t.procurementMethod) { <div><span>Procurement method</span><strong>{{ t.procurementMethod }}</strong></div> }
+            @if (t.envelopeProcedure) { <div><span>Envelope procedure</span><strong>{{ t.envelopeProcedure | titlecase }} envelope</strong></div> }
+            @if (t.fiscalYear) { <div><span>Fiscal year</span><strong>{{ t.fiscalYear }}</strong></div> }
+            @if (t.bidCurrency) { <div><span>Bid currency</span><strong>{{ t.bidCurrency }}</strong></div> }
+            @if (t.projectLocation) { <div><span>Project location</span><strong>{{ t.projectLocation }}</strong></div> }
+          </div>
+        </div>
+      }
 
       <div class="panel">
         <h2>Requirements</h2>
@@ -170,16 +187,25 @@ interface JvRow { companyId: string; share: number | null; }
         }
 
         @if (checklist(); as cl) {
-          <h3 style="margin-top:16px">Bid readiness checklist</h3>
+          <h3 style="margin-top:16px">Bid readiness checklist@if (checklistSaved()) { <span class="muted" style="font-weight:400;font-size:13px"> — saved to this tender, edit freely below</span> }</h3>
           <p class="help">{{ clause21Note() }}</p>
           <table class="tbl">
-            <thead><tr><th></th><th>Document / requirement</th><th>{{ checklistColumnTitle() }}</th></tr></thead>
+            <thead><tr><th></th><th>Document / requirement</th><th>{{ checklistColumnTitle() }}</th><th></th></tr></thead>
             <tbody>
               @for (c of cl; track c.key) {
-                <tr [class.bad]="!c.found"><td>{{ c.found ? '✅' : '⚠️' }}</td><td>{{ c.label }}</td><td class="muted">{{ c.found ? c.line : 'Not found — check manually' }}</td></tr>
+                <tr [class.bad]="!c.found">
+                  <td><input type="checkbox" [checked]="c.found" (change)="toggleChecklistFound(c, $any($event.target).checked)" title="Tick once you've actually checked this document" /></td>
+                  <td>{{ c.label }}</td>
+                  <td class="muted">{{ c.found ? c.line : 'Not found — check manually' }}</td>
+                  <td><button class="btn danger small" (click)="removeChecklistItem(c)" title="Remove this item">✕</button></td>
+                </tr>
               }
             </tbody>
           </table>
+          <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:10px">
+            <input [(ngModel)]="newChecklistLabel" placeholder="Add a checklist item (e.g. Power of Attorney)" style="flex:1;min-width:160px" (keydown.enter)="addChecklistItem()" />
+            <button class="btn light small" (click)="addChecklistItem()" [disabled]="!newChecklistLabel.trim()">+ Add item</button>
+          </div>
           <div class="tools" style="margin-top:10px">
             <button class="btn light" (click)="saveChecklist()" [disabled]="checklistSaved()">{{ checklistSaved() ? '✅ Saved to this tender' : 'Save checklist to this tender' }}</button>
             <button class="btn light" (click)="exportChecklist()">⬇ Excel checklist</button>
@@ -707,6 +733,32 @@ export class TenderDetailPage {
     this.checklistSaved.set(true);
   }
 
+  /** Checklist items can be ticked, removed, or added to after the first read — still saved as
+   * a reading aid, never used for qualification decisions (see the checklist's own help text). */
+  newChecklistLabel = '';
+
+  toggleChecklistFound(c: ChecklistItem, found: boolean) {
+    this.checklist.update((l) => (l ?? []).map((x) => (x === c ? { ...x, found, line: found ? x.line : '' } : x)));
+    this.checklistSaved.set(false);
+    this.saveChecklist();
+  }
+
+  removeChecklistItem(c: ChecklistItem) {
+    this.checklist.update((l) => (l ?? []).filter((x) => x !== c));
+    this.checklistSaved.set(false);
+    this.saveChecklist();
+  }
+
+  addChecklistItem() {
+    const label = this.newChecklistLabel.trim();
+    if (!label) return;
+    const key = `custom-${Date.now()}`;
+    this.checklist.update((l) => [...(l ?? []), { key, label, found: false, line: '' } as ChecklistItem]);
+    this.newChecklistLabel = '';
+    this.checklistSaved.set(false);
+    this.saveChecklist();
+  }
+
   exportChecklist() {
     const cl = this.checklist();
     if (!cl) return;
@@ -721,13 +773,41 @@ export class TenderDetailPage {
 
   constructor() {
     this.data.getTender(this.id).subscribe({
-      next: (t) => this.tender.set(t),
+      next: (t) => {
+        this.tender.set(t);
+        // Show a checklist saved on an earlier visit (or just after import) without re-reading the PDF.
+        if (t.readinessChecklist?.items?.length && !this.checklist()) {
+          this.checklist.set(t.readinessChecklist.items);
+          this.checklistSaved.set(true);
+        }
+        if (this.route.snapshot.queryParamMap.get('autoRead') === '1' && !t.readinessChecklist?.items?.length) {
+          this.autoReadChecklist();
+        }
+      },
       error: (err) => this.loadError.set(errorText(err)),
     });
     this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l), error: () => {} });
     this.loadHistory();
     this.loadSavedReqs();
     this.data.getBids({ tenderId: this.id }).subscribe({ next: (l) => this.tenderBids.set(l), error: () => {} });
+  }
+
+  /** Just imported from e-GP (?autoRead=1 on the link): read the Merged Bidding Document straight
+   * away and post the checklist, same as clicking "📋 Read" then "Save checklist" by hand — still
+   * a reading aid, so it's fully editable afterwards (tick / remove / add items above). Never
+   * touches the qualification "Requirements" box — that stays a manual, confirm-before-use step. */
+  private async autoReadChecklist() {
+    try {
+      const docs = await this.data.tenderDocuments(this.id, false);
+      const doc = (docs ?? []).find((d: any) => d.kind === 'BIDDING_DOCUMENT' && d.status === 'READY' && /merged/i.test(d.title))
+        ?? (docs ?? []).find((d: any) => d.kind === 'BIDDING_DOCUMENT' && d.status === 'READY');
+      if (!doc) return;
+      const link = await this.data.openDocument(this.id, doc.id);
+      const file = await fetchAsFile(link.url, doc.fileName);
+      const pages = await this.analyzePdf(file, doc.title);
+      if (pages && doc.id && !doc.pageCount) { try { await this.data.updateDocument(this.id, doc.id, { pageCount: pages }); } catch { /* nicety only */ } }
+      if (this.checklist()?.length) await this.saveChecklist();
+    } catch { /* e-GP import already reported success — a silent miss here just means read it manually */ }
   }
 
   num(v: any) { return v == null ? 0 : Number(v); }
