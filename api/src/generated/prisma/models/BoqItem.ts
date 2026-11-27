@@ -53,6 +53,7 @@ export type BoqItemMinAggregateOutputType = {
   rate: runtime.Decimal | null
   amount: runtime.Decimal | null
   isHeading: boolean | null
+  isProvisionalSum: boolean | null
   notes: string | null
   createdAt: Date | null
 }
@@ -70,6 +71,7 @@ export type BoqItemMaxAggregateOutputType = {
   rate: runtime.Decimal | null
   amount: runtime.Decimal | null
   isHeading: boolean | null
+  isProvisionalSum: boolean | null
   notes: string | null
   createdAt: Date | null
 }
@@ -87,6 +89,7 @@ export type BoqItemCountAggregateOutputType = {
   rate: number
   amount: number
   isHeading: number
+  isProvisionalSum: number
   notes: number
   createdAt: number
   _all: number
@@ -120,6 +123,7 @@ export type BoqItemMinAggregateInputType = {
   rate?: true
   amount?: true
   isHeading?: true
+  isProvisionalSum?: true
   notes?: true
   createdAt?: true
 }
@@ -137,6 +141,7 @@ export type BoqItemMaxAggregateInputType = {
   rate?: true
   amount?: true
   isHeading?: true
+  isProvisionalSum?: true
   notes?: true
   createdAt?: true
 }
@@ -154,6 +159,7 @@ export type BoqItemCountAggregateInputType = {
   rate?: true
   amount?: true
   isHeading?: true
+  isProvisionalSum?: true
   notes?: true
   createdAt?: true
   _all?: true
@@ -258,6 +264,7 @@ export type BoqItemGroupByOutputType = {
   rate: runtime.Decimal | null
   amount: runtime.Decimal | null
   isHeading: boolean
+  isProvisionalSum: boolean
   notes: string | null
   createdAt: Date
   _count: BoqItemCountAggregateOutputType | null
@@ -298,6 +305,7 @@ export type BoqItemWhereInput = {
   rate?: Prisma.DecimalNullableFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.DecimalNullableFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFilter<"BoqItem"> | boolean
+  isProvisionalSum?: Prisma.BoolFilter<"BoqItem"> | boolean
   notes?: Prisma.StringNullableFilter<"BoqItem"> | string | null
   createdAt?: Prisma.DateTimeFilter<"BoqItem"> | Date | string
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
@@ -316,6 +324,7 @@ export type BoqItemOrderByWithRelationInput = {
   rate?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrderInput | Prisma.SortOrder
   isHeading?: Prisma.SortOrder
+  isProvisionalSum?: Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   project?: Prisma.ProjectOrderByWithRelationInput
@@ -337,6 +346,7 @@ export type BoqItemWhereUniqueInput = Prisma.AtLeast<{
   rate?: Prisma.DecimalNullableFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.DecimalNullableFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFilter<"BoqItem"> | boolean
+  isProvisionalSum?: Prisma.BoolFilter<"BoqItem"> | boolean
   notes?: Prisma.StringNullableFilter<"BoqItem"> | string | null
   createdAt?: Prisma.DateTimeFilter<"BoqItem"> | Date | string
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
@@ -355,6 +365,7 @@ export type BoqItemOrderByWithAggregationInput = {
   rate?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrderInput | Prisma.SortOrder
   isHeading?: Prisma.SortOrder
+  isProvisionalSum?: Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.BoqItemCountOrderByAggregateInput
@@ -380,6 +391,7 @@ export type BoqItemScalarWhereWithAggregatesInput = {
   rate?: Prisma.DecimalNullableWithAggregatesFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.DecimalNullableWithAggregatesFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolWithAggregatesFilter<"BoqItem"> | boolean
+  isProvisionalSum?: Prisma.BoolWithAggregatesFilter<"BoqItem"> | boolean
   notes?: Prisma.StringNullableWithAggregatesFilter<"BoqItem"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"BoqItem"> | Date | string
 }
@@ -396,6 +408,7 @@ export type BoqItemCreateInput = {
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: string | null
   createdAt?: Date | string
   project: Prisma.ProjectCreateNestedOneWithoutBoqItemsInput
@@ -414,6 +427,7 @@ export type BoqItemUncheckedCreateInput = {
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: string | null
   createdAt?: Date | string
 }
@@ -430,6 +444,7 @@ export type BoqItemUpdateInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   project?: Prisma.ProjectUpdateOneRequiredWithoutBoqItemsNestedInput
@@ -448,6 +463,7 @@ export type BoqItemUncheckedUpdateInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -465,6 +481,7 @@ export type BoqItemCreateManyInput = {
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: string | null
   createdAt?: Date | string
 }
@@ -481,6 +498,7 @@ export type BoqItemUpdateManyMutationInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -498,6 +516,7 @@ export type BoqItemUncheckedUpdateManyInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -525,6 +544,7 @@ export type BoqItemCountOrderByAggregateInput = {
   rate?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   isHeading?: Prisma.SortOrder
+  isProvisionalSum?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -549,6 +569,7 @@ export type BoqItemMaxOrderByAggregateInput = {
   rate?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   isHeading?: Prisma.SortOrder
+  isProvisionalSum?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -566,6 +587,7 @@ export type BoqItemMinOrderByAggregateInput = {
   rate?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   isHeading?: Prisma.SortOrder
+  isProvisionalSum?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -631,6 +653,7 @@ export type BoqItemCreateWithoutProjectInput = {
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: string | null
   createdAt?: Date | string
 }
@@ -647,6 +670,7 @@ export type BoqItemUncheckedCreateWithoutProjectInput = {
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: string | null
   createdAt?: Date | string
 }
@@ -693,6 +717,7 @@ export type BoqItemScalarWhereInput = {
   rate?: Prisma.DecimalNullableFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.DecimalNullableFilter<"BoqItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFilter<"BoqItem"> | boolean
+  isProvisionalSum?: Prisma.BoolFilter<"BoqItem"> | boolean
   notes?: Prisma.StringNullableFilter<"BoqItem"> | string | null
   createdAt?: Prisma.DateTimeFilter<"BoqItem"> | Date | string
 }
@@ -709,6 +734,7 @@ export type BoqItemCreateManyProjectInput = {
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: string | null
   createdAt?: Date | string
 }
@@ -725,6 +751,7 @@ export type BoqItemUpdateWithoutProjectInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -741,6 +768,7 @@ export type BoqItemUncheckedUpdateWithoutProjectInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -757,6 +785,7 @@ export type BoqItemUncheckedUpdateManyWithoutProjectInput = {
   rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isHeading?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isProvisionalSum?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -776,6 +805,7 @@ export type BoqItemSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   rate?: boolean
   amount?: boolean
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: boolean
   createdAt?: boolean
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -794,6 +824,7 @@ export type BoqItemSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   rate?: boolean
   amount?: boolean
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: boolean
   createdAt?: boolean
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -812,6 +843,7 @@ export type BoqItemSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   rate?: boolean
   amount?: boolean
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: boolean
   createdAt?: boolean
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
@@ -830,11 +862,12 @@ export type BoqItemSelectScalar = {
   rate?: boolean
   amount?: boolean
   isHeading?: boolean
+  isProvisionalSum?: boolean
   notes?: boolean
   createdAt?: boolean
 }
 
-export type BoqItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "projectId" | "sortOrder" | "itemNo" | "section" | "description" | "unit" | "quantity" | "rate" | "amount" | "isHeading" | "notes" | "createdAt", ExtArgs["result"]["boqItem"]>
+export type BoqItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "projectId" | "sortOrder" | "itemNo" | "section" | "description" | "unit" | "quantity" | "rate" | "amount" | "isHeading" | "isProvisionalSum" | "notes" | "createdAt", ExtArgs["result"]["boqItem"]>
 export type BoqItemInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
 }
@@ -863,6 +896,7 @@ export type $BoqItemPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     rate: runtime.Decimal | null
     amount: runtime.Decimal | null
     isHeading: boolean
+    isProvisionalSum: boolean
     notes: string | null
     createdAt: Date
   }, ExtArgs["result"]["boqItem"]>
@@ -1301,6 +1335,7 @@ export interface BoqItemFieldRefs {
   readonly rate: Prisma.FieldRef<"BoqItem", 'Decimal'>
   readonly amount: Prisma.FieldRef<"BoqItem", 'Decimal'>
   readonly isHeading: Prisma.FieldRef<"BoqItem", 'Boolean'>
+  readonly isProvisionalSum: Prisma.FieldRef<"BoqItem", 'Boolean'>
   readonly notes: Prisma.FieldRef<"BoqItem", 'String'>
   readonly createdAt: Prisma.FieldRef<"BoqItem", 'DateTime'>
 }

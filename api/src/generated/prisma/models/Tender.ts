@@ -65,6 +65,7 @@ export type TenderMinAggregateOutputType = {
   reqMinProduction: runtime.Decimal | null
   status: string | null
   source: string | null
+  tracking: boolean | null
   contractPeriodMonths: number | null
   reqBidCapacity: runtime.Decimal | null
   reqSimilarValue: runtime.Decimal | null
@@ -76,6 +77,13 @@ export type TenderMinAggregateOutputType = {
   notes: string | null
   bidSecurityAmount: runtime.Decimal | null
   bidValidityDays: number | null
+  procurementCategory: string | null
+  contractType: string | null
+  procurementMethod: string | null
+  envelopeProcedure: string | null
+  fiscalYear: string | null
+  bidCurrency: string | null
+  projectLocation: string | null
   createdAt: Date | null
   updatedAt: Date | null
   egpId: string | null
@@ -96,6 +104,7 @@ export type TenderMaxAggregateOutputType = {
   reqMinProduction: runtime.Decimal | null
   status: string | null
   source: string | null
+  tracking: boolean | null
   contractPeriodMonths: number | null
   reqBidCapacity: runtime.Decimal | null
   reqSimilarValue: runtime.Decimal | null
@@ -107,6 +116,13 @@ export type TenderMaxAggregateOutputType = {
   notes: string | null
   bidSecurityAmount: runtime.Decimal | null
   bidValidityDays: number | null
+  procurementCategory: string | null
+  contractType: string | null
+  procurementMethod: string | null
+  envelopeProcedure: string | null
+  fiscalYear: string | null
+  bidCurrency: string | null
+  projectLocation: string | null
   createdAt: Date | null
   updatedAt: Date | null
   egpId: string | null
@@ -128,6 +144,7 @@ export type TenderCountAggregateOutputType = {
   reqMinProduction: number
   status: number
   source: number
+  tracking: number
   contractPeriodMonths: number
   reqBidCapacity: number
   reqSimilarValue: number
@@ -142,6 +159,13 @@ export type TenderCountAggregateOutputType = {
   bidSecurityAmount: number
   bidValidityDays: number
   readinessChecklist: number
+  procurementCategory: number
+  contractType: number
+  procurementMethod: number
+  envelopeProcedure: number
+  fiscalYear: number
+  bidCurrency: number
+  projectLocation: number
   createdAt: number
   updatedAt: number
   egpId: number
@@ -188,6 +212,7 @@ export type TenderMinAggregateInputType = {
   reqMinProduction?: true
   status?: true
   source?: true
+  tracking?: true
   contractPeriodMonths?: true
   reqBidCapacity?: true
   reqSimilarValue?: true
@@ -199,6 +224,13 @@ export type TenderMinAggregateInputType = {
   notes?: true
   bidSecurityAmount?: true
   bidValidityDays?: true
+  procurementCategory?: true
+  contractType?: true
+  procurementMethod?: true
+  envelopeProcedure?: true
+  fiscalYear?: true
+  bidCurrency?: true
+  projectLocation?: true
   createdAt?: true
   updatedAt?: true
   egpId?: true
@@ -219,6 +251,7 @@ export type TenderMaxAggregateInputType = {
   reqMinProduction?: true
   status?: true
   source?: true
+  tracking?: true
   contractPeriodMonths?: true
   reqBidCapacity?: true
   reqSimilarValue?: true
@@ -230,6 +263,13 @@ export type TenderMaxAggregateInputType = {
   notes?: true
   bidSecurityAmount?: true
   bidValidityDays?: true
+  procurementCategory?: true
+  contractType?: true
+  procurementMethod?: true
+  envelopeProcedure?: true
+  fiscalYear?: true
+  bidCurrency?: true
+  projectLocation?: true
   createdAt?: true
   updatedAt?: true
   egpId?: true
@@ -251,6 +291,7 @@ export type TenderCountAggregateInputType = {
   reqMinProduction?: true
   status?: true
   source?: true
+  tracking?: true
   contractPeriodMonths?: true
   reqBidCapacity?: true
   reqSimilarValue?: true
@@ -265,6 +306,13 @@ export type TenderCountAggregateInputType = {
   bidSecurityAmount?: true
   bidValidityDays?: true
   readinessChecklist?: true
+  procurementCategory?: true
+  contractType?: true
+  procurementMethod?: true
+  envelopeProcedure?: true
+  fiscalYear?: true
+  bidCurrency?: true
+  projectLocation?: true
   createdAt?: true
   updatedAt?: true
   egpId?: true
@@ -373,6 +421,7 @@ export type TenderGroupByOutputType = {
   reqMinProduction: runtime.Decimal | null
   status: string
   source: string
+  tracking: boolean
   contractPeriodMonths: number | null
   reqBidCapacity: runtime.Decimal | null
   reqSimilarValue: runtime.Decimal | null
@@ -387,6 +436,13 @@ export type TenderGroupByOutputType = {
   bidSecurityAmount: runtime.Decimal | null
   bidValidityDays: number | null
   readinessChecklist: runtime.JsonValue | null
+  procurementCategory: string | null
+  contractType: string | null
+  procurementMethod: string | null
+  envelopeProcedure: string | null
+  fiscalYear: string | null
+  bidCurrency: string | null
+  projectLocation: string | null
   createdAt: Date
   updatedAt: Date
   egpId: string | null
@@ -431,6 +487,7 @@ export type TenderWhereInput = {
   reqMinProduction?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFilter<"Tender"> | string
   source?: Prisma.StringFilter<"Tender"> | string
+  tracking?: Prisma.BoolFilter<"Tender"> | boolean
   contractPeriodMonths?: Prisma.IntNullableFilter<"Tender"> | number | null
   reqBidCapacity?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -445,6 +502,13 @@ export type TenderWhereInput = {
   bidSecurityAmount?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.IntNullableFilter<"Tender"> | number | null
   readinessChecklist?: Prisma.JsonNullableFilter<"Tender">
+  procurementCategory?: Prisma.StringNullableFilter<"Tender"> | string | null
+  contractType?: Prisma.StringNullableFilter<"Tender"> | string | null
+  procurementMethod?: Prisma.StringNullableFilter<"Tender"> | string | null
+  envelopeProcedure?: Prisma.StringNullableFilter<"Tender"> | string | null
+  fiscalYear?: Prisma.StringNullableFilter<"Tender"> | string | null
+  bidCurrency?: Prisma.StringNullableFilter<"Tender"> | string | null
+  projectLocation?: Prisma.StringNullableFilter<"Tender"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   egpId?: Prisma.StringNullableFilter<"Tender"> | string | null
@@ -472,6 +536,7 @@ export type TenderOrderByWithRelationInput = {
   reqMinProduction?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  tracking?: Prisma.SortOrder
   contractPeriodMonths?: Prisma.SortOrderInput | Prisma.SortOrder
   reqBidCapacity?: Prisma.SortOrderInput | Prisma.SortOrder
   reqSimilarValue?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -486,6 +551,13 @@ export type TenderOrderByWithRelationInput = {
   bidSecurityAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   bidValidityDays?: Prisma.SortOrderInput | Prisma.SortOrder
   readinessChecklist?: Prisma.SortOrderInput | Prisma.SortOrder
+  procurementCategory?: Prisma.SortOrderInput | Prisma.SortOrder
+  contractType?: Prisma.SortOrderInput | Prisma.SortOrder
+  procurementMethod?: Prisma.SortOrderInput | Prisma.SortOrder
+  envelopeProcedure?: Prisma.SortOrderInput | Prisma.SortOrder
+  fiscalYear?: Prisma.SortOrderInput | Prisma.SortOrder
+  bidCurrency?: Prisma.SortOrderInput | Prisma.SortOrder
+  projectLocation?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   egpId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -517,6 +589,7 @@ export type TenderWhereUniqueInput = Prisma.AtLeast<{
   reqMinProduction?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFilter<"Tender"> | string
   source?: Prisma.StringFilter<"Tender"> | string
+  tracking?: Prisma.BoolFilter<"Tender"> | boolean
   contractPeriodMonths?: Prisma.IntNullableFilter<"Tender"> | number | null
   reqBidCapacity?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -531,6 +604,13 @@ export type TenderWhereUniqueInput = Prisma.AtLeast<{
   bidSecurityAmount?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.IntNullableFilter<"Tender"> | number | null
   readinessChecklist?: Prisma.JsonNullableFilter<"Tender">
+  procurementCategory?: Prisma.StringNullableFilter<"Tender"> | string | null
+  contractType?: Prisma.StringNullableFilter<"Tender"> | string | null
+  procurementMethod?: Prisma.StringNullableFilter<"Tender"> | string | null
+  envelopeProcedure?: Prisma.StringNullableFilter<"Tender"> | string | null
+  fiscalYear?: Prisma.StringNullableFilter<"Tender"> | string | null
+  bidCurrency?: Prisma.StringNullableFilter<"Tender"> | string | null
+  projectLocation?: Prisma.StringNullableFilter<"Tender"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   egpId?: Prisma.StringNullableFilter<"Tender"> | string | null
@@ -558,6 +638,7 @@ export type TenderOrderByWithAggregationInput = {
   reqMinProduction?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  tracking?: Prisma.SortOrder
   contractPeriodMonths?: Prisma.SortOrderInput | Prisma.SortOrder
   reqBidCapacity?: Prisma.SortOrderInput | Prisma.SortOrder
   reqSimilarValue?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -572,6 +653,13 @@ export type TenderOrderByWithAggregationInput = {
   bidSecurityAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   bidValidityDays?: Prisma.SortOrderInput | Prisma.SortOrder
   readinessChecklist?: Prisma.SortOrderInput | Prisma.SortOrder
+  procurementCategory?: Prisma.SortOrderInput | Prisma.SortOrder
+  contractType?: Prisma.SortOrderInput | Prisma.SortOrder
+  procurementMethod?: Prisma.SortOrderInput | Prisma.SortOrder
+  envelopeProcedure?: Prisma.SortOrderInput | Prisma.SortOrder
+  fiscalYear?: Prisma.SortOrderInput | Prisma.SortOrder
+  bidCurrency?: Prisma.SortOrderInput | Prisma.SortOrder
+  projectLocation?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   egpId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -601,6 +689,7 @@ export type TenderScalarWhereWithAggregatesInput = {
   reqMinProduction?: Prisma.DecimalNullableWithAggregatesFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringWithAggregatesFilter<"Tender"> | string
   source?: Prisma.StringWithAggregatesFilter<"Tender"> | string
+  tracking?: Prisma.BoolWithAggregatesFilter<"Tender"> | boolean
   contractPeriodMonths?: Prisma.IntNullableWithAggregatesFilter<"Tender"> | number | null
   reqBidCapacity?: Prisma.DecimalNullableWithAggregatesFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.DecimalNullableWithAggregatesFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -615,6 +704,13 @@ export type TenderScalarWhereWithAggregatesInput = {
   bidSecurityAmount?: Prisma.DecimalNullableWithAggregatesFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.IntNullableWithAggregatesFilter<"Tender"> | number | null
   readinessChecklist?: Prisma.JsonNullableWithAggregatesFilter<"Tender">
+  procurementCategory?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
+  contractType?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
+  procurementMethod?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
+  envelopeProcedure?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
+  fiscalYear?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
+  bidCurrency?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
+  projectLocation?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Tender"> | Date | string
   egpId?: Prisma.StringNullableWithAggregatesFilter<"Tender"> | string | null
@@ -635,6 +731,7 @@ export type TenderCreateInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -649,6 +746,13 @@ export type TenderCreateInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -676,6 +780,7 @@ export type TenderUncheckedCreateInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -690,6 +795,13 @@ export type TenderUncheckedCreateInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -715,6 +827,7 @@ export type TenderUpdateInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -729,6 +842,13 @@ export type TenderUpdateInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -756,6 +876,7 @@ export type TenderUncheckedUpdateInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -770,6 +891,13 @@ export type TenderUncheckedUpdateInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -796,6 +924,7 @@ export type TenderCreateManyInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -810,6 +939,13 @@ export type TenderCreateManyInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -830,6 +966,7 @@ export type TenderUpdateManyMutationInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -844,6 +981,13 @@ export type TenderUpdateManyMutationInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -865,6 +1009,7 @@ export type TenderUncheckedUpdateManyInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -879,6 +1024,13 @@ export type TenderUncheckedUpdateManyInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -915,6 +1067,7 @@ export type TenderCountOrderByAggregateInput = {
   reqMinProduction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  tracking?: Prisma.SortOrder
   contractPeriodMonths?: Prisma.SortOrder
   reqBidCapacity?: Prisma.SortOrder
   reqSimilarValue?: Prisma.SortOrder
@@ -929,6 +1082,13 @@ export type TenderCountOrderByAggregateInput = {
   bidSecurityAmount?: Prisma.SortOrder
   bidValidityDays?: Prisma.SortOrder
   readinessChecklist?: Prisma.SortOrder
+  procurementCategory?: Prisma.SortOrder
+  contractType?: Prisma.SortOrder
+  procurementMethod?: Prisma.SortOrder
+  envelopeProcedure?: Prisma.SortOrder
+  fiscalYear?: Prisma.SortOrder
+  bidCurrency?: Prisma.SortOrder
+  projectLocation?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   egpId?: Prisma.SortOrder
@@ -961,6 +1121,7 @@ export type TenderMaxOrderByAggregateInput = {
   reqMinProduction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  tracking?: Prisma.SortOrder
   contractPeriodMonths?: Prisma.SortOrder
   reqBidCapacity?: Prisma.SortOrder
   reqSimilarValue?: Prisma.SortOrder
@@ -972,6 +1133,13 @@ export type TenderMaxOrderByAggregateInput = {
   notes?: Prisma.SortOrder
   bidSecurityAmount?: Prisma.SortOrder
   bidValidityDays?: Prisma.SortOrder
+  procurementCategory?: Prisma.SortOrder
+  contractType?: Prisma.SortOrder
+  procurementMethod?: Prisma.SortOrder
+  envelopeProcedure?: Prisma.SortOrder
+  fiscalYear?: Prisma.SortOrder
+  bidCurrency?: Prisma.SortOrder
+  projectLocation?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   egpId?: Prisma.SortOrder
@@ -992,6 +1160,7 @@ export type TenderMinOrderByAggregateInput = {
   reqMinProduction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  tracking?: Prisma.SortOrder
   contractPeriodMonths?: Prisma.SortOrder
   reqBidCapacity?: Prisma.SortOrder
   reqSimilarValue?: Prisma.SortOrder
@@ -1003,6 +1172,13 @@ export type TenderMinOrderByAggregateInput = {
   notes?: Prisma.SortOrder
   bidSecurityAmount?: Prisma.SortOrder
   bidValidityDays?: Prisma.SortOrder
+  procurementCategory?: Prisma.SortOrder
+  contractType?: Prisma.SortOrder
+  procurementMethod?: Prisma.SortOrder
+  envelopeProcedure?: Prisma.SortOrder
+  fiscalYear?: Prisma.SortOrder
+  bidCurrency?: Prisma.SortOrder
+  projectLocation?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   egpId?: Prisma.SortOrder
@@ -1180,6 +1356,7 @@ export type TenderCreateWithoutTenantInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1194,6 +1371,13 @@ export type TenderCreateWithoutTenantInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1219,6 +1403,7 @@ export type TenderUncheckedCreateWithoutTenantInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1233,6 +1418,13 @@ export type TenderUncheckedCreateWithoutTenantInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1288,6 +1480,7 @@ export type TenderScalarWhereInput = {
   reqMinProduction?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFilter<"Tender"> | string
   source?: Prisma.StringFilter<"Tender"> | string
+  tracking?: Prisma.BoolFilter<"Tender"> | boolean
   contractPeriodMonths?: Prisma.IntNullableFilter<"Tender"> | number | null
   reqBidCapacity?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1302,6 +1495,13 @@ export type TenderScalarWhereInput = {
   bidSecurityAmount?: Prisma.DecimalNullableFilter<"Tender"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.IntNullableFilter<"Tender"> | number | null
   readinessChecklist?: Prisma.JsonNullableFilter<"Tender">
+  procurementCategory?: Prisma.StringNullableFilter<"Tender"> | string | null
+  contractType?: Prisma.StringNullableFilter<"Tender"> | string | null
+  procurementMethod?: Prisma.StringNullableFilter<"Tender"> | string | null
+  envelopeProcedure?: Prisma.StringNullableFilter<"Tender"> | string | null
+  fiscalYear?: Prisma.StringNullableFilter<"Tender"> | string | null
+  bidCurrency?: Prisma.StringNullableFilter<"Tender"> | string | null
+  projectLocation?: Prisma.StringNullableFilter<"Tender"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Tender"> | Date | string
   egpId?: Prisma.StringNullableFilter<"Tender"> | string | null
@@ -1322,6 +1522,7 @@ export type TenderCreateWithoutDocumentsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1336,6 +1537,13 @@ export type TenderCreateWithoutDocumentsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1362,6 +1570,7 @@ export type TenderUncheckedCreateWithoutDocumentsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1376,6 +1585,13 @@ export type TenderUncheckedCreateWithoutDocumentsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1416,6 +1632,7 @@ export type TenderUpdateWithoutDocumentsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1430,6 +1647,13 @@ export type TenderUpdateWithoutDocumentsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1456,6 +1680,7 @@ export type TenderUncheckedUpdateWithoutDocumentsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1470,6 +1695,13 @@ export type TenderUncheckedUpdateWithoutDocumentsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1494,6 +1726,7 @@ export type TenderCreateWithoutRequirementsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1508,6 +1741,13 @@ export type TenderCreateWithoutRequirementsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1534,6 +1774,7 @@ export type TenderUncheckedCreateWithoutRequirementsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1548,6 +1789,13 @@ export type TenderUncheckedCreateWithoutRequirementsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1588,6 +1836,7 @@ export type TenderUpdateWithoutRequirementsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1602,6 +1851,13 @@ export type TenderUpdateWithoutRequirementsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1628,6 +1884,7 @@ export type TenderUncheckedUpdateWithoutRequirementsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1642,6 +1899,13 @@ export type TenderUncheckedUpdateWithoutRequirementsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1666,6 +1930,7 @@ export type TenderCreateWithoutBidsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1680,6 +1945,13 @@ export type TenderCreateWithoutBidsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1706,6 +1978,7 @@ export type TenderUncheckedCreateWithoutBidsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1720,6 +1993,13 @@ export type TenderUncheckedCreateWithoutBidsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1760,6 +2040,7 @@ export type TenderUpdateWithoutBidsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1774,6 +2055,13 @@ export type TenderUpdateWithoutBidsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1800,6 +2088,7 @@ export type TenderUncheckedUpdateWithoutBidsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1814,6 +2103,13 @@ export type TenderUncheckedUpdateWithoutBidsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1838,6 +2134,7 @@ export type TenderCreateWithoutGuaranteesInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1852,6 +2149,13 @@ export type TenderCreateWithoutGuaranteesInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1878,6 +2182,7 @@ export type TenderUncheckedCreateWithoutGuaranteesInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1892,6 +2197,13 @@ export type TenderUncheckedCreateWithoutGuaranteesInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -1932,6 +2244,7 @@ export type TenderUpdateWithoutGuaranteesInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1946,6 +2259,13 @@ export type TenderUpdateWithoutGuaranteesInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1972,6 +2292,7 @@ export type TenderUncheckedUpdateWithoutGuaranteesInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1986,6 +2307,13 @@ export type TenderUncheckedUpdateWithoutGuaranteesInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2010,6 +2338,7 @@ export type TenderCreateWithoutProjectsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2024,6 +2353,13 @@ export type TenderCreateWithoutProjectsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -2050,6 +2386,7 @@ export type TenderUncheckedCreateWithoutProjectsInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2064,6 +2401,13 @@ export type TenderUncheckedCreateWithoutProjectsInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -2104,6 +2448,7 @@ export type TenderUpdateWithoutProjectsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2118,6 +2463,13 @@ export type TenderUpdateWithoutProjectsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2144,6 +2496,7 @@ export type TenderUncheckedUpdateWithoutProjectsInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2158,6 +2511,13 @@ export type TenderUncheckedUpdateWithoutProjectsInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2182,6 +2542,7 @@ export type TenderCreateManyTenantInput = {
   reqMinProduction?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: string
   source?: string
+  tracking?: boolean
   contractPeriodMonths?: number | null
   reqBidCapacity?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2196,6 +2557,13 @@ export type TenderCreateManyTenantInput = {
   bidSecurityAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: string | null
+  contractType?: string | null
+  procurementMethod?: string | null
+  envelopeProcedure?: string | null
+  fiscalYear?: string | null
+  bidCurrency?: string | null
+  projectLocation?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   egpId?: string | null
@@ -2216,6 +2584,7 @@ export type TenderUpdateWithoutTenantInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2230,6 +2599,13 @@ export type TenderUpdateWithoutTenantInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2255,6 +2631,7 @@ export type TenderUncheckedUpdateWithoutTenantInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2269,6 +2646,13 @@ export type TenderUncheckedUpdateWithoutTenantInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2294,6 +2678,7 @@ export type TenderUncheckedUpdateManyWithoutTenantInput = {
   reqMinProduction?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.StringFieldUpdateOperationsInput | string
+  tracking?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contractPeriodMonths?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reqBidCapacity?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reqSimilarValue?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2308,6 +2693,13 @@ export type TenderUncheckedUpdateManyWithoutTenantInput = {
   bidSecurityAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bidValidityDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   readinessChecklist?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  procurementCategory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contractType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  procurementMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  envelopeProcedure?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscalYear?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bidCurrency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectLocation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   egpId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2396,6 +2788,7 @@ export type TenderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   reqMinProduction?: boolean
   status?: boolean
   source?: boolean
+  tracking?: boolean
   contractPeriodMonths?: boolean
   reqBidCapacity?: boolean
   reqSimilarValue?: boolean
@@ -2410,6 +2803,13 @@ export type TenderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   bidSecurityAmount?: boolean
   bidValidityDays?: boolean
   readinessChecklist?: boolean
+  procurementCategory?: boolean
+  contractType?: boolean
+  procurementMethod?: boolean
+  envelopeProcedure?: boolean
+  fiscalYear?: boolean
+  bidCurrency?: boolean
+  projectLocation?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   egpId?: boolean
@@ -2438,6 +2838,7 @@ export type TenderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   reqMinProduction?: boolean
   status?: boolean
   source?: boolean
+  tracking?: boolean
   contractPeriodMonths?: boolean
   reqBidCapacity?: boolean
   reqSimilarValue?: boolean
@@ -2452,6 +2853,13 @@ export type TenderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   bidSecurityAmount?: boolean
   bidValidityDays?: boolean
   readinessChecklist?: boolean
+  procurementCategory?: boolean
+  contractType?: boolean
+  procurementMethod?: boolean
+  envelopeProcedure?: boolean
+  fiscalYear?: boolean
+  bidCurrency?: boolean
+  projectLocation?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   egpId?: boolean
@@ -2474,6 +2882,7 @@ export type TenderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   reqMinProduction?: boolean
   status?: boolean
   source?: boolean
+  tracking?: boolean
   contractPeriodMonths?: boolean
   reqBidCapacity?: boolean
   reqSimilarValue?: boolean
@@ -2488,6 +2897,13 @@ export type TenderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   bidSecurityAmount?: boolean
   bidValidityDays?: boolean
   readinessChecklist?: boolean
+  procurementCategory?: boolean
+  contractType?: boolean
+  procurementMethod?: boolean
+  envelopeProcedure?: boolean
+  fiscalYear?: boolean
+  bidCurrency?: boolean
+  projectLocation?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   egpId?: boolean
@@ -2510,6 +2926,7 @@ export type TenderSelectScalar = {
   reqMinProduction?: boolean
   status?: boolean
   source?: boolean
+  tracking?: boolean
   contractPeriodMonths?: boolean
   reqBidCapacity?: boolean
   reqSimilarValue?: boolean
@@ -2524,12 +2941,19 @@ export type TenderSelectScalar = {
   bidSecurityAmount?: boolean
   bidValidityDays?: boolean
   readinessChecklist?: boolean
+  procurementCategory?: boolean
+  contractType?: boolean
+  procurementMethod?: boolean
+  envelopeProcedure?: boolean
+  fiscalYear?: boolean
+  bidCurrency?: boolean
+  projectLocation?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   egpId?: boolean
 }
 
-export type TenderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "ifbNumber" | "projectTitle" | "procuringEntity" | "publicationDate" | "deadlineDate" | "projectType" | "boqAmount" | "reqTurnover" | "reqActivity" | "reqProjectTypes" | "reqMinProduction" | "status" | "source" | "contractPeriodMonths" | "reqBidCapacity" | "reqSimilarValue" | "reqSimilarCount" | "similarDescription" | "keyActivityReqs" | "criteria" | "isComplexWork" | "awardMethod" | "ruleSetId" | "notes" | "bidSecurityAmount" | "bidValidityDays" | "readinessChecklist" | "createdAt" | "updatedAt" | "egpId", ExtArgs["result"]["tender"]>
+export type TenderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "ifbNumber" | "projectTitle" | "procuringEntity" | "publicationDate" | "deadlineDate" | "projectType" | "boqAmount" | "reqTurnover" | "reqActivity" | "reqProjectTypes" | "reqMinProduction" | "status" | "source" | "tracking" | "contractPeriodMonths" | "reqBidCapacity" | "reqSimilarValue" | "reqSimilarCount" | "similarDescription" | "keyActivityReqs" | "criteria" | "isComplexWork" | "awardMethod" | "ruleSetId" | "notes" | "bidSecurityAmount" | "bidValidityDays" | "readinessChecklist" | "procurementCategory" | "contractType" | "procurementMethod" | "envelopeProcedure" | "fiscalYear" | "bidCurrency" | "projectLocation" | "createdAt" | "updatedAt" | "egpId", ExtArgs["result"]["tender"]>
 export type TenderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
   bids?: boolean | Prisma.Tender$bidsArgs<ExtArgs>
@@ -2572,6 +2996,7 @@ export type $TenderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     reqMinProduction: runtime.Decimal | null
     status: string
     source: string
+    tracking: boolean
     contractPeriodMonths: number | null
     reqBidCapacity: runtime.Decimal | null
     reqSimilarValue: runtime.Decimal | null
@@ -2586,6 +3011,13 @@ export type $TenderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     bidSecurityAmount: runtime.Decimal | null
     bidValidityDays: number | null
     readinessChecklist: runtime.JsonValue | null
+    procurementCategory: string | null
+    contractType: string | null
+    procurementMethod: string | null
+    envelopeProcedure: string | null
+    fiscalYear: string | null
+    bidCurrency: string | null
+    projectLocation: string | null
     createdAt: Date
     updatedAt: Date
     egpId: string | null
@@ -3033,6 +3465,7 @@ export interface TenderFieldRefs {
   readonly reqMinProduction: Prisma.FieldRef<"Tender", 'Decimal'>
   readonly status: Prisma.FieldRef<"Tender", 'String'>
   readonly source: Prisma.FieldRef<"Tender", 'String'>
+  readonly tracking: Prisma.FieldRef<"Tender", 'Boolean'>
   readonly contractPeriodMonths: Prisma.FieldRef<"Tender", 'Int'>
   readonly reqBidCapacity: Prisma.FieldRef<"Tender", 'Decimal'>
   readonly reqSimilarValue: Prisma.FieldRef<"Tender", 'Decimal'>
@@ -3047,6 +3480,13 @@ export interface TenderFieldRefs {
   readonly bidSecurityAmount: Prisma.FieldRef<"Tender", 'Decimal'>
   readonly bidValidityDays: Prisma.FieldRef<"Tender", 'Int'>
   readonly readinessChecklist: Prisma.FieldRef<"Tender", 'Json'>
+  readonly procurementCategory: Prisma.FieldRef<"Tender", 'String'>
+  readonly contractType: Prisma.FieldRef<"Tender", 'String'>
+  readonly procurementMethod: Prisma.FieldRef<"Tender", 'String'>
+  readonly envelopeProcedure: Prisma.FieldRef<"Tender", 'String'>
+  readonly fiscalYear: Prisma.FieldRef<"Tender", 'String'>
+  readonly bidCurrency: Prisma.FieldRef<"Tender", 'String'>
+  readonly projectLocation: Prisma.FieldRef<"Tender", 'String'>
   readonly createdAt: Prisma.FieldRef<"Tender", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Tender", 'DateTime'>
   readonly egpId: Prisma.FieldRef<"Tender", 'String'>

@@ -238,6 +238,7 @@ export const TenderScalarFieldEnum = {
   reqMinProduction: 'reqMinProduction',
   status: 'status',
   source: 'source',
+  tracking: 'tracking',
   contractPeriodMonths: 'contractPeriodMonths',
   reqBidCapacity: 'reqBidCapacity',
   reqSimilarValue: 'reqSimilarValue',
@@ -252,6 +253,13 @@ export const TenderScalarFieldEnum = {
   bidSecurityAmount: 'bidSecurityAmount',
   bidValidityDays: 'bidValidityDays',
   readinessChecklist: 'readinessChecklist',
+  procurementCategory: 'procurementCategory',
+  contractType: 'contractType',
+  procurementMethod: 'procurementMethod',
+  envelopeProcedure: 'envelopeProcedure',
+  fiscalYear: 'fiscalYear',
+  bidCurrency: 'bidCurrency',
+  projectLocation: 'projectLocation',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   egpId: 'egpId'
@@ -523,6 +531,7 @@ export const BoqItemScalarFieldEnum = {
   rate: 'rate',
   amount: 'amount',
   isHeading: 'isHeading',
+  isProvisionalSum: 'isProvisionalSum',
   notes: 'notes',
   createdAt: 'createdAt'
 } as const
