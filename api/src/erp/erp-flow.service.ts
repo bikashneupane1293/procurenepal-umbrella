@@ -337,9 +337,11 @@ export class ErpFlowService {
     const vehicles = (await this.erp.raw(t, 'fleet.vehicle')).filter((v: any) => v.data.company === companyId);
     const assets = (await this.erp.raw(t, 'bank.asset')).filter((a: any) => a.data.company === companyId);
     const cases = (await this.erp.raw(t, 'bolpatra.litigation')).filter((l: any) => l.data.company === companyId);
-    const turnovers = await this.db.annualTurnover.findMany({ where: { tenantId: t, companyId } }) as any[];
+    const turnovers = await this.db.annualTurnover.findMany({ where: { tenantId: t, companyId }, orderBy: { fiscalYear: 'desc' } }) as any[];
+    const certificates = await this.db.certificate.findMany({ where: { tenantId: t, companyId }, orderBy: { fiscalYear: 'desc' } });
     const assetValue = assets.reduce((s: number, a: any) => s + num(a.data.currentValue ?? a.data.cost), 0);
     const avgTurnover = turnovers.length ? r2(turnovers.reduce((s, x) => s + num(x.amount), 0) / turnovers.length) : 0;
+    const certValue = (x: any) => num(x.finalAmount ?? x.contractAmount) * (num(x.jvShare) / 100);
     const openCases = cases.filter((x: any) => x.status === 'ONGOING');
     return { title: `Bidder profile — ${company.name}`,
       cards: [
@@ -347,6 +349,7 @@ export class ErpFlowService {
         { label: 'Vehicles / equipment', value: vehicles.filter((v: any) => v.status !== 'SOLD').length },
         { label: 'Fixed assets (current value)', value: money(assetValue) },
         { label: 'Average annual turnover', value: money(avgTurnover), hint: `${turnovers.length} year(s) on record` },
+        { label: 'Experience certificates', value: certificates.length, hint: `${certificates.filter((x: any) => x.verificationStatus !== 'verified').length} not document-checked` },
         { label: 'Open litigation', value: openCases.length, tone: openCases.length ? 'warn' : '' },
       ],
       tables: [
@@ -356,10 +359,16 @@ export class ErpFlowService {
           rows: vehicles.filter((v: any) => v.status !== 'SOLD').map((v: any) => ({ name: v.data.name, type: v.data.type ?? '', ownership: v.data.ownership ?? '', regNo: v.data.regNo ?? '' })) },
         { title: 'Fixed assets', columns: [c('name', 'Asset'), c('assetType', 'Type'), c('currentValue', 'Current value (NPR)', true)],
           rows: assets.map((a: any) => ({ name: a.data.name, assetType: a.data.assetType ?? '', currentValue: num(a.data.currentValue ?? a.data.cost) })) },
+        { title: 'Audited annual turnover', columns: [c('fiscalYear', 'Fiscal year'), c('amount', 'Turnover (NPR)', true), c('source', 'Source')],
+          rows: turnovers.map((x: any) => ({ fiscalYear: x.fiscalYear, amount: num(x.amount), source: x.source ?? '' })),
+          note: turnovers.length ? undefined : 'No audited turnover entered yet — add it on the Companies page ("Turnover" button) so the qualification engine does not have to estimate from certificates.' },
+        { title: 'Experience certificates', columns: [c('certificateId', 'Certificate'), c('projectName', 'Project'), c('projectType', 'Type'), c('fiscalYear', 'FY'), c('jvShare', 'JV share', true), c('value', 'Counted value (NPR)', true), c('completionStatus', 'Status'), c('verificationStatus', 'Doc. check')],
+          rows: certificates.map((x: any) => ({ certificateId: x.certificateId, projectName: x.projectName, projectType: x.projectType, fiscalYear: x.fiscalYear, jvShare: num(x.jvShare), value: r2(certValue(x)), completionStatus: x.completionStatus, verificationStatus: x.verificationStatus, _tone: x.verificationStatus !== 'verified' ? 'warn' : '' })),
+          note: 'Counted value = final amount (or contract amount if not completed) × JV share — before any WPI adjustment. See Qualification Check for the WPI-adjusted figures.' },
         { title: 'Litigation history', columns: [c('caseTitle', 'Case'), c('court', 'Court / forum'), c('status', 'Status'), c('amountInvolved', 'Amount (NPR)', true)],
           rows: cases.map((x: any) => ({ caseTitle: x.data.caseTitle, court: x.data.court ?? '', status: x.status, amountInvolved: num(x.data.amountInvolved) })) },
       ],
-      note: 'Pulled from Employee User Setup, Vehicle Information Setup, Fixed Assets and Litigation History — keep those registers up to date for this to be accurate.' };
+      note: 'Pulled from Employee User Setup, Vehicle Information Setup, Fixed Assets, Companies (audited turnover), Certificates and Litigation History — keep those registers up to date for this to be accurate.' };
   }
 
   private async fleetExpiry(user: ErpUser): Promise<Report> {
