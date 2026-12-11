@@ -210,8 +210,11 @@ export class ShellLayout {
       root.querySelector('.sidebar .item.active') ?? root.querySelector('.sidebar .group.open .ghead');
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
+  /** Task 26: starts fully collapsed on a fresh sign-in (auth.service.ts clears this key on every
+   *  saveSession()) — the user explicitly asked for every module collapsed at login, always
+   *  landing on Dashboard, rather than the old "companies + bolpatra always open" default. */
   private readOpen(): Set<string> {
-    try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '["companies","bolpatra"]')); } catch { return new Set(['companies', 'bolpatra']); }
+    try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]')); } catch { return new Set(); }
   }
 
   logout() {

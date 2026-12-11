@@ -9,12 +9,13 @@ import { AuthService } from '../../core/auth.service';
 import { DataService, errorText } from '../../core/data.service';
 import { UI_STYLES } from '../../core/ui-styles';
 import { PricingAdmin } from './pricing-admin';
+import { WpiAdmin } from './wpi-admin';
 import { nptToday } from '../../core/nepal-time';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [FormsModule, DatePipe, DecimalPipe, LowerCasePipe, PricingAdmin],
+  imports: [FormsModule, DatePipe, DecimalPipe, LowerCasePipe, PricingAdmin, WpiAdmin],
   template: `
     <h1>🛡️ Admin Panel</h1>
     <p class="sub">Platform-wide — every workspace on ProcureNepal, not just your own.</p>
@@ -117,6 +118,7 @@ import { nptToday } from '../../core/nepal-time';
       </div>
 
       <app-pricing-admin (saved)="refresh()" />
+      <app-wpi-admin (saved)="refresh()" />
 
       <div class="panel">
         <h2>Billing</h2>

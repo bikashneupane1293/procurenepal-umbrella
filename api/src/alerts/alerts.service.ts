@@ -42,7 +42,11 @@ export class AlertsService {
     const erp = async (entity: string) => (await this.prisma.erpRecord.findMany({ where: { tenantId, entity } })) as any[];
 
     if (has('bolpatra')) {
-      for (const t of (await this.prisma.tender.findMany({ where: { tenantId } })) as any[]) {
+      // Task 26: a reminder is only useful for a tender you've actually committed to working on
+      // ("To Participate" — tracking && status 'active'); the raw, not-yet-picked-up eGP Tenders
+      // feed (tracking: false) should never nag with a deadline reminder, same filter as the
+      // Tenders page's own "To Participate" section.
+      for (const t of (await this.prisma.tender.findMany({ where: { tenantId, tracking: true } })) as any[]) {
         if (!t.deadlineDate || CLOSED_TENDER.includes(String(t.status ?? '').toLowerCase())) continue;
         const d = days(t.deadlineDate);
         if (d < 0 || d > 7) continue;

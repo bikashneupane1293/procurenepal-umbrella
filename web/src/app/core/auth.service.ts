@@ -11,6 +11,9 @@ export class AuthService {
   saveSession(token: string, user: any): void {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
+    // Task 26: every new sign-in starts with the sidebar fully collapsed (not whatever was left
+    // open last time) — see shell.ts's own fallback for the matching default.
+    try { localStorage.removeItem('pn.menu.open'); } catch { /* storage blocked */ }
   }
 
   getToken(): string | null {

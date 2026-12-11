@@ -65,14 +65,31 @@ export class BackupService {
     return json.id;
   }
 
-  /** Exchanges the service-account key (GOOGLE_SERVICE_ACCOUNT_B64, base64 of the JSON key file)
-   *  for a short-lived Drive access token, by hand-signing a JWT — avoids pulling in `googleapis`
-   *  for what is otherwise two HTTPS calls. Scope is drive.file: this app may only touch files it
-   *  creates itself, which is enough because Bikash already shared the backup folder with the
-   *  service account's own email as an editor. */
+  /** Task 26 — root cause of the real 500 found: a bare service account has NO Drive storage
+   *  quota of its own (Google's error: "Service Accounts do not have storage quota. Leverage
+   *  shared drives, or use OAuth delegation instead.") — sharing a folder as Editor only lets it
+   *  read/write files there, it still has nowhere to charge the bytes against unless the folder
+   *  lives on a Shared Drive (Google Workspace only). Fixed by uploading as a real Google account
+   *  via OAuth (consumes that account's own ordinary Drive quota) instead, when it's configured
+   *  (GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET / GOOGLE_OAUTH_REFRESH_TOKEN — see the
+   *  session reply for how Bikash gets a refresh token once via Google's OAuth Playground, a
+   *  standard technique, no new npm dependency). Falls back to the original service-account JWT
+   *  path if those three aren't set (works out of the box only when the shared folder is on a
+   *  Shared Drive). */
   private async getAccessToken(): Promise<string> {
+    const { GOOGLE_OAUTH_CLIENT_ID: id, GOOGLE_OAUTH_CLIENT_SECRET: secret, GOOGLE_OAUTH_REFRESH_TOKEN: refresh } = process.env;
+    if (id && secret && refresh) {
+      const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: id, client_secret: secret }),
+      });
+      if (!res.ok) throw new Error(`Google OAuth token refresh failed: ${res.status} ${await res.text()}`);
+      const json: any = await res.json();
+      return json.access_token;
+    }
     const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_B64;
-    if (!b64) throw new Error('GOOGLE_SERVICE_ACCOUNT_B64 is not set');
+    if (!b64) throw new Error('Neither GOOGLE_OAUTH_REFRESH_TOKEN nor GOOGLE_SERVICE_ACCOUNT_B64 is set');
     const sa = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
     const now = Math.floor(Date.now() / 1000);
     const header = { alg: 'RS256', typ: 'JWT' };

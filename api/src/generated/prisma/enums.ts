@@ -21,7 +21,8 @@ export const Role = {
   SITE_ENGINEER: 'SITE_ENGINEER',
   SUPERVISOR: 'SUPERVISOR',
   HR_MANAGER: 'HR_MANAGER',
-  VENDOR: 'VENDOR'
+  VENDOR: 'VENDOR',
+  DATA_ENTRY: 'DATA_ENTRY'
 } as const
 
 export type Role = (typeof Role)[keyof typeof Role]

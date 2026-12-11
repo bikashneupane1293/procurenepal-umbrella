@@ -66,6 +66,9 @@ export class DataService {
   adminSavePricing(catalog: any): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/pricing`, { catalog })); }
   adminQuote(body: { plan: string; period: string; code?: string }): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/pricing/quote`, body)); }
   publicPricing(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/pricing`)); }
+  // ---------- WPI (Wholesale Price Index) table — Super Admin only ----------
+  adminWpi(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/wpi`)); }
+  adminSaveWpi(values: Record<string, number>): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/wpi`, { values })); }
   adminSetModules(id: string, body: { modules?: string[]; usePlanDefault?: boolean }): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/tenants/${id}/modules`, body)); }
   adminSetPlan(id: string, body: any): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants/${id}/plan`, body)); }
   adminToggleActive(id: string, isActive: boolean): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/admin/tenants/${id}/active`, { isActive })); }
