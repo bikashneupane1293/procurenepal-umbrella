@@ -1257,14 +1257,6 @@ export type TenderUpdatereqProjectTypesInput = {
   push?: string | string[]
 }
 
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type TenderCreateNestedOneWithoutDocumentsInput = {
   create?: Prisma.XOR<Prisma.TenderCreateWithoutDocumentsInput, Prisma.TenderUncheckedCreateWithoutDocumentsInput>
   connectOrCreate?: Prisma.TenderCreateOrConnectWithoutDocumentsInput

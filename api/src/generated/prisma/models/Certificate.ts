@@ -32,6 +32,7 @@ export type CertificateAvgAggregateOutputType = {
   priceAdjustment: runtime.Decimal | null
   jvShare: runtime.Decimal | null
   outstandingAmount: runtime.Decimal | null
+  fileSizeBytes: number | null
 }
 
 export type CertificateSumAggregateOutputType = {
@@ -40,6 +41,7 @@ export type CertificateSumAggregateOutputType = {
   priceAdjustment: runtime.Decimal | null
   jvShare: runtime.Decimal | null
   outstandingAmount: runtime.Decimal | null
+  fileSizeBytes: number | null
 }
 
 export type CertificateMinAggregateOutputType = {
@@ -63,6 +65,11 @@ export type CertificateMinAggregateOutputType = {
   completionDate: Date | null
   outstandingAmount: runtime.Decimal | null
   isOpenBid: boolean | null
+  fileStorageKey: string | null
+  fileStatus: string | null
+  fileName: string | null
+  fileSizeBytes: number | null
+  ocrText: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -88,6 +95,11 @@ export type CertificateMaxAggregateOutputType = {
   completionDate: Date | null
   outstandingAmount: runtime.Decimal | null
   isOpenBid: boolean | null
+  fileStorageKey: string | null
+  fileStatus: string | null
+  fileName: string | null
+  fileSizeBytes: number | null
+  ocrText: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -115,6 +127,11 @@ export type CertificateCountAggregateOutputType = {
   keyActivities: number
   outstandingAmount: number
   isOpenBid: number
+  fileStorageKey: number
+  fileStatus: number
+  fileName: number
+  fileSizeBytes: number
+  ocrText: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -127,6 +144,7 @@ export type CertificateAvgAggregateInputType = {
   priceAdjustment?: true
   jvShare?: true
   outstandingAmount?: true
+  fileSizeBytes?: true
 }
 
 export type CertificateSumAggregateInputType = {
@@ -135,6 +153,7 @@ export type CertificateSumAggregateInputType = {
   priceAdjustment?: true
   jvShare?: true
   outstandingAmount?: true
+  fileSizeBytes?: true
 }
 
 export type CertificateMinAggregateInputType = {
@@ -158,6 +177,11 @@ export type CertificateMinAggregateInputType = {
   completionDate?: true
   outstandingAmount?: true
   isOpenBid?: true
+  fileStorageKey?: true
+  fileStatus?: true
+  fileName?: true
+  fileSizeBytes?: true
+  ocrText?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -183,6 +207,11 @@ export type CertificateMaxAggregateInputType = {
   completionDate?: true
   outstandingAmount?: true
   isOpenBid?: true
+  fileStorageKey?: true
+  fileStatus?: true
+  fileName?: true
+  fileSizeBytes?: true
+  ocrText?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -210,6 +239,11 @@ export type CertificateCountAggregateInputType = {
   keyActivities?: true
   outstandingAmount?: true
   isOpenBid?: true
+  fileStorageKey?: true
+  fileStatus?: true
+  fileName?: true
+  fileSizeBytes?: true
+  ocrText?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -324,6 +358,11 @@ export type CertificateGroupByOutputType = {
   keyActivities: runtime.JsonValue | null
   outstandingAmount: runtime.Decimal | null
   isOpenBid: boolean
+  fileStorageKey: string | null
+  fileStatus: string | null
+  fileName: string | null
+  fileSizeBytes: number | null
+  ocrText: string | null
   createdAt: Date
   updatedAt: Date
   _count: CertificateCountAggregateOutputType | null
@@ -374,6 +413,11 @@ export type CertificateWhereInput = {
   keyActivities?: Prisma.JsonNullableFilter<"Certificate">
   outstandingAmount?: Prisma.DecimalNullableFilter<"Certificate"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFilter<"Certificate"> | boolean
+  fileStorageKey?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileStatus?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileName?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileSizeBytes?: Prisma.IntNullableFilter<"Certificate"> | number | null
+  ocrText?: Prisma.StringNullableFilter<"Certificate"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Certificate"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Certificate"> | Date | string
   tenant?: Prisma.XOR<Prisma.TenantScalarRelationFilter, Prisma.TenantWhereInput>
@@ -403,6 +447,11 @@ export type CertificateOrderByWithRelationInput = {
   keyActivities?: Prisma.SortOrderInput | Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   isOpenBid?: Prisma.SortOrder
+  fileStorageKey?: Prisma.SortOrderInput | Prisma.SortOrder
+  fileStatus?: Prisma.SortOrderInput | Prisma.SortOrder
+  fileName?: Prisma.SortOrderInput | Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrderInput | Prisma.SortOrder
+  ocrText?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   tenant?: Prisma.TenantOrderByWithRelationInput
@@ -435,6 +484,11 @@ export type CertificateWhereUniqueInput = Prisma.AtLeast<{
   keyActivities?: Prisma.JsonNullableFilter<"Certificate">
   outstandingAmount?: Prisma.DecimalNullableFilter<"Certificate"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFilter<"Certificate"> | boolean
+  fileStorageKey?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileStatus?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileName?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileSizeBytes?: Prisma.IntNullableFilter<"Certificate"> | number | null
+  ocrText?: Prisma.StringNullableFilter<"Certificate"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Certificate"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Certificate"> | Date | string
   tenant?: Prisma.XOR<Prisma.TenantScalarRelationFilter, Prisma.TenantWhereInput>
@@ -464,6 +518,11 @@ export type CertificateOrderByWithAggregationInput = {
   keyActivities?: Prisma.SortOrderInput | Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   isOpenBid?: Prisma.SortOrder
+  fileStorageKey?: Prisma.SortOrderInput | Prisma.SortOrder
+  fileStatus?: Prisma.SortOrderInput | Prisma.SortOrder
+  fileName?: Prisma.SortOrderInput | Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrderInput | Prisma.SortOrder
+  ocrText?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.CertificateCountOrderByAggregateInput
@@ -499,6 +558,11 @@ export type CertificateScalarWhereWithAggregatesInput = {
   keyActivities?: Prisma.JsonNullableWithAggregatesFilter<"Certificate">
   outstandingAmount?: Prisma.DecimalNullableWithAggregatesFilter<"Certificate"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolWithAggregatesFilter<"Certificate"> | boolean
+  fileStorageKey?: Prisma.StringNullableWithAggregatesFilter<"Certificate"> | string | null
+  fileStatus?: Prisma.StringNullableWithAggregatesFilter<"Certificate"> | string | null
+  fileName?: Prisma.StringNullableWithAggregatesFilter<"Certificate"> | string | null
+  fileSizeBytes?: Prisma.IntNullableWithAggregatesFilter<"Certificate"> | number | null
+  ocrText?: Prisma.StringNullableWithAggregatesFilter<"Certificate"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Certificate"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Certificate"> | Date | string
 }
@@ -524,6 +588,11 @@ export type CertificateCreateInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   tenant: Prisma.TenantCreateNestedOneWithoutCertificatesInput
@@ -553,6 +622,11 @@ export type CertificateUncheckedCreateInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -578,6 +652,11 @@ export type CertificateUpdateInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tenant?: Prisma.TenantUpdateOneRequiredWithoutCertificatesNestedInput
@@ -607,6 +686,11 @@ export type CertificateUncheckedUpdateInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -634,6 +718,11 @@ export type CertificateCreateManyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -659,6 +748,11 @@ export type CertificateUpdateManyMutationInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -686,6 +780,11 @@ export type CertificateUncheckedUpdateManyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -723,6 +822,11 @@ export type CertificateCountOrderByAggregateInput = {
   keyActivities?: Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrder
   isOpenBid?: Prisma.SortOrder
+  fileStorageKey?: Prisma.SortOrder
+  fileStatus?: Prisma.SortOrder
+  fileName?: Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrder
+  ocrText?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -733,6 +837,7 @@ export type CertificateAvgOrderByAggregateInput = {
   priceAdjustment?: Prisma.SortOrder
   jvShare?: Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrder
 }
 
 export type CertificateMaxOrderByAggregateInput = {
@@ -756,6 +861,11 @@ export type CertificateMaxOrderByAggregateInput = {
   completionDate?: Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrder
   isOpenBid?: Prisma.SortOrder
+  fileStorageKey?: Prisma.SortOrder
+  fileStatus?: Prisma.SortOrder
+  fileName?: Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrder
+  ocrText?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -781,6 +891,11 @@ export type CertificateMinOrderByAggregateInput = {
   completionDate?: Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrder
   isOpenBid?: Prisma.SortOrder
+  fileStorageKey?: Prisma.SortOrder
+  fileStatus?: Prisma.SortOrder
+  fileName?: Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrder
+  ocrText?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -791,6 +906,7 @@ export type CertificateSumOrderByAggregateInput = {
   priceAdjustment?: Prisma.SortOrder
   jvShare?: Prisma.SortOrder
   outstandingAmount?: Prisma.SortOrder
+  fileSizeBytes?: Prisma.SortOrder
 }
 
 export type CertificateCreateNestedManyWithoutTenantInput = {
@@ -894,6 +1010,14 @@ export type CertificateUpdateactivitiesInput = {
   push?: string | string[]
 }
 
+export type NullableIntFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
 export type CertificateCreateWithoutTenantInput = {
   id?: string
   certificateId: string
@@ -915,6 +1039,11 @@ export type CertificateCreateWithoutTenantInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   company: Prisma.CompanyCreateNestedOneWithoutCertificatesInput
@@ -942,6 +1071,11 @@ export type CertificateUncheckedCreateWithoutTenantInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -998,6 +1132,11 @@ export type CertificateScalarWhereInput = {
   keyActivities?: Prisma.JsonNullableFilter<"Certificate">
   outstandingAmount?: Prisma.DecimalNullableFilter<"Certificate"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFilter<"Certificate"> | boolean
+  fileStorageKey?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileStatus?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileName?: Prisma.StringNullableFilter<"Certificate"> | string | null
+  fileSizeBytes?: Prisma.IntNullableFilter<"Certificate"> | number | null
+  ocrText?: Prisma.StringNullableFilter<"Certificate"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Certificate"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Certificate"> | Date | string
 }
@@ -1023,6 +1162,11 @@ export type CertificateCreateWithoutCompanyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   tenant: Prisma.TenantCreateNestedOneWithoutCertificatesInput
@@ -1050,6 +1194,11 @@ export type CertificateUncheckedCreateWithoutCompanyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1102,6 +1251,11 @@ export type CertificateCreateManyTenantInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1127,6 +1281,11 @@ export type CertificateUpdateWithoutTenantInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   company?: Prisma.CompanyUpdateOneRequiredWithoutCertificatesNestedInput
@@ -1154,6 +1313,11 @@ export type CertificateUncheckedUpdateWithoutTenantInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1180,6 +1344,11 @@ export type CertificateUncheckedUpdateManyWithoutTenantInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1206,6 +1375,11 @@ export type CertificateCreateManyCompanyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: boolean
+  fileStorageKey?: string | null
+  fileStatus?: string | null
+  fileName?: string | null
+  fileSizeBytes?: number | null
+  ocrText?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1231,6 +1405,11 @@ export type CertificateUpdateWithoutCompanyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tenant?: Prisma.TenantUpdateOneRequiredWithoutCertificatesNestedInput
@@ -1258,6 +1437,11 @@ export type CertificateUncheckedUpdateWithoutCompanyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1284,6 +1468,11 @@ export type CertificateUncheckedUpdateManyWithoutCompanyInput = {
   keyActivities?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   outstandingAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isOpenBid?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  fileStorageKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  ocrText?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1313,6 +1502,11 @@ export type CertificateSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   keyActivities?: boolean
   outstandingAmount?: boolean
   isOpenBid?: boolean
+  fileStorageKey?: boolean
+  fileStatus?: boolean
+  fileName?: boolean
+  fileSizeBytes?: boolean
+  ocrText?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
@@ -1342,6 +1536,11 @@ export type CertificateSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   keyActivities?: boolean
   outstandingAmount?: boolean
   isOpenBid?: boolean
+  fileStorageKey?: boolean
+  fileStatus?: boolean
+  fileName?: boolean
+  fileSizeBytes?: boolean
+  ocrText?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
@@ -1371,6 +1570,11 @@ export type CertificateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   keyActivities?: boolean
   outstandingAmount?: boolean
   isOpenBid?: boolean
+  fileStorageKey?: boolean
+  fileStatus?: boolean
+  fileName?: boolean
+  fileSizeBytes?: boolean
+  ocrText?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
@@ -1400,11 +1604,16 @@ export type CertificateSelectScalar = {
   keyActivities?: boolean
   outstandingAmount?: boolean
   isOpenBid?: boolean
+  fileStorageKey?: boolean
+  fileStatus?: boolean
+  fileName?: boolean
+  fileSizeBytes?: boolean
+  ocrText?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type CertificateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "companyId" | "certificateId" | "projectName" | "employerName" | "contractAmount" | "finalAmount" | "priceAdjustment" | "fiscalYear" | "projectType" | "activities" | "verificationStatus" | "completionStatus" | "jvShare" | "pdfUrl" | "jvName" | "startDate" | "completionDate" | "keyActivities" | "outstandingAmount" | "isOpenBid" | "createdAt" | "updatedAt", ExtArgs["result"]["certificate"]>
+export type CertificateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "companyId" | "certificateId" | "projectName" | "employerName" | "contractAmount" | "finalAmount" | "priceAdjustment" | "fiscalYear" | "projectType" | "activities" | "verificationStatus" | "completionStatus" | "jvShare" | "pdfUrl" | "jvName" | "startDate" | "completionDate" | "keyActivities" | "outstandingAmount" | "isOpenBid" | "fileStorageKey" | "fileStatus" | "fileName" | "fileSizeBytes" | "ocrText" | "createdAt" | "updatedAt", ExtArgs["result"]["certificate"]>
 export type CertificateInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
   company?: boolean | Prisma.CompanyDefaultArgs<ExtArgs>
@@ -1447,6 +1656,11 @@ export type $CertificatePayload<ExtArgs extends runtime.Types.Extensions.Interna
     keyActivities: runtime.JsonValue | null
     outstandingAmount: runtime.Decimal | null
     isOpenBid: boolean
+    fileStorageKey: string | null
+    fileStatus: string | null
+    fileName: string | null
+    fileSizeBytes: number | null
+    ocrText: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["certificate"]>
@@ -1896,6 +2110,11 @@ export interface CertificateFieldRefs {
   readonly keyActivities: Prisma.FieldRef<"Certificate", 'Json'>
   readonly outstandingAmount: Prisma.FieldRef<"Certificate", 'Decimal'>
   readonly isOpenBid: Prisma.FieldRef<"Certificate", 'Boolean'>
+  readonly fileStorageKey: Prisma.FieldRef<"Certificate", 'String'>
+  readonly fileStatus: Prisma.FieldRef<"Certificate", 'String'>
+  readonly fileName: Prisma.FieldRef<"Certificate", 'String'>
+  readonly fileSizeBytes: Prisma.FieldRef<"Certificate", 'Int'>
+  readonly ocrText: Prisma.FieldRef<"Certificate", 'String'>
   readonly createdAt: Prisma.FieldRef<"Certificate", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Certificate", 'DateTime'>
 }

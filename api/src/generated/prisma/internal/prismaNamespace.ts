@@ -2200,6 +2200,7 @@ export const CompanyScalarFieldEnum = {
   licenseExpiry: 'licenseExpiry',
   address: 'address',
   isActive: 'isActive',
+  scope: 'scope',
   createdAt: 'createdAt'
 } as const
 
@@ -2229,6 +2230,11 @@ export const CertificateScalarFieldEnum = {
   keyActivities: 'keyActivities',
   outstandingAmount: 'outstandingAmount',
   isOpenBid: 'isOpenBid',
+  fileStorageKey: 'fileStorageKey',
+  fileStatus: 'fileStatus',
+  fileName: 'fileName',
+  fileSizeBytes: 'fileSizeBytes',
+  ocrText: 'ocrText',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

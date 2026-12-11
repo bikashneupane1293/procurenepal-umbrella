@@ -34,6 +34,7 @@ export type CompanyMinAggregateOutputType = {
   licenseExpiry: Date | null
   address: string | null
   isActive: boolean | null
+  scope: string | null
   createdAt: Date | null
 }
 
@@ -47,6 +48,7 @@ export type CompanyMaxAggregateOutputType = {
   licenseExpiry: Date | null
   address: string | null
   isActive: boolean | null
+  scope: string | null
   createdAt: Date | null
 }
 
@@ -60,6 +62,7 @@ export type CompanyCountAggregateOutputType = {
   licenseExpiry: number
   address: number
   isActive: number
+  scope: number
   createdAt: number
   _all: number
 }
@@ -75,6 +78,7 @@ export type CompanyMinAggregateInputType = {
   licenseExpiry?: true
   address?: true
   isActive?: true
+  scope?: true
   createdAt?: true
 }
 
@@ -88,6 +92,7 @@ export type CompanyMaxAggregateInputType = {
   licenseExpiry?: true
   address?: true
   isActive?: true
+  scope?: true
   createdAt?: true
 }
 
@@ -101,6 +106,7 @@ export type CompanyCountAggregateInputType = {
   licenseExpiry?: true
   address?: true
   isActive?: true
+  scope?: true
   createdAt?: true
   _all?: true
 }
@@ -187,6 +193,7 @@ export type CompanyGroupByOutputType = {
   licenseExpiry: Date | null
   address: string | null
   isActive: boolean
+  scope: string
   createdAt: Date
   _count: CompanyCountAggregateOutputType | null
   _min: CompanyMinAggregateOutputType | null
@@ -221,6 +228,7 @@ export type CompanyWhereInput = {
   licenseExpiry?: Prisma.DateTimeNullableFilter<"Company"> | Date | string | null
   address?: Prisma.StringNullableFilter<"Company"> | string | null
   isActive?: Prisma.BoolFilter<"Company"> | boolean
+  scope?: Prisma.StringFilter<"Company"> | string
   createdAt?: Prisma.DateTimeFilter<"Company"> | Date | string
   certificates?: Prisma.CertificateListRelationFilter
   turnovers?: Prisma.AnnualTurnoverListRelationFilter
@@ -240,6 +248,7 @@ export type CompanyOrderByWithRelationInput = {
   licenseExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
   address?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   certificates?: Prisma.CertificateOrderByRelationAggregateInput
   turnovers?: Prisma.AnnualTurnoverOrderByRelationAggregateInput
@@ -263,6 +272,7 @@ export type CompanyWhereUniqueInput = Prisma.AtLeast<{
   licenseExpiry?: Prisma.DateTimeNullableFilter<"Company"> | Date | string | null
   address?: Prisma.StringNullableFilter<"Company"> | string | null
   isActive?: Prisma.BoolFilter<"Company"> | boolean
+  scope?: Prisma.StringFilter<"Company"> | string
   createdAt?: Prisma.DateTimeFilter<"Company"> | Date | string
   certificates?: Prisma.CertificateListRelationFilter
   turnovers?: Prisma.AnnualTurnoverListRelationFilter
@@ -282,6 +292,7 @@ export type CompanyOrderByWithAggregationInput = {
   licenseExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
   address?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.CompanyCountOrderByAggregateInput
   _max?: Prisma.CompanyMaxOrderByAggregateInput
@@ -301,6 +312,7 @@ export type CompanyScalarWhereWithAggregatesInput = {
   licenseExpiry?: Prisma.DateTimeNullableWithAggregatesFilter<"Company"> | Date | string | null
   address?: Prisma.StringNullableWithAggregatesFilter<"Company"> | string | null
   isActive?: Prisma.BoolWithAggregatesFilter<"Company"> | boolean
+  scope?: Prisma.StringWithAggregatesFilter<"Company"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Company"> | Date | string
 }
 
@@ -314,6 +326,7 @@ export type CompanyCreateInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverCreateNestedManyWithoutCompanyInput
@@ -333,6 +346,7 @@ export type CompanyUncheckedCreateInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateUncheckedCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverUncheckedCreateNestedManyWithoutCompanyInput
@@ -352,6 +366,7 @@ export type CompanyUpdateInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUpdateManyWithoutCompanyNestedInput
@@ -371,6 +386,7 @@ export type CompanyUncheckedUpdateInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUncheckedUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUncheckedUpdateManyWithoutCompanyNestedInput
@@ -390,6 +406,7 @@ export type CompanyCreateManyInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
 }
 
@@ -403,6 +420,7 @@ export type CompanyUpdateManyMutationInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -416,6 +434,7 @@ export type CompanyUncheckedUpdateManyInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -434,6 +453,7 @@ export type CompanyCountOrderByAggregateInput = {
   licenseExpiry?: Prisma.SortOrder
   address?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -447,6 +467,7 @@ export type CompanyMaxOrderByAggregateInput = {
   licenseExpiry?: Prisma.SortOrder
   address?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -460,6 +481,7 @@ export type CompanyMinOrderByAggregateInput = {
   licenseExpiry?: Prisma.SortOrder
   address?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -562,6 +584,7 @@ export type CompanyCreateWithoutCertificatesInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   turnovers?: Prisma.AnnualTurnoverCreateNestedManyWithoutCompanyInput
   bids?: Prisma.BidCreateNestedManyWithoutCompanyInput
@@ -580,6 +603,7 @@ export type CompanyUncheckedCreateWithoutCertificatesInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   turnovers?: Prisma.AnnualTurnoverUncheckedCreateNestedManyWithoutCompanyInput
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutCompanyInput
@@ -614,6 +638,7 @@ export type CompanyUpdateWithoutCertificatesInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   turnovers?: Prisma.AnnualTurnoverUpdateManyWithoutCompanyNestedInput
   bids?: Prisma.BidUpdateManyWithoutCompanyNestedInput
@@ -632,6 +657,7 @@ export type CompanyUncheckedUpdateWithoutCertificatesInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   turnovers?: Prisma.AnnualTurnoverUncheckedUpdateManyWithoutCompanyNestedInput
   bids?: Prisma.BidUncheckedUpdateManyWithoutCompanyNestedInput
@@ -650,6 +676,7 @@ export type CompanyCreateWithoutTurnoversInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateCreateNestedManyWithoutCompanyInput
   bids?: Prisma.BidCreateNestedManyWithoutCompanyInput
@@ -668,6 +695,7 @@ export type CompanyUncheckedCreateWithoutTurnoversInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateUncheckedCreateNestedManyWithoutCompanyInput
   bids?: Prisma.BidUncheckedCreateNestedManyWithoutCompanyInput
@@ -702,6 +730,7 @@ export type CompanyUpdateWithoutTurnoversInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUpdateManyWithoutCompanyNestedInput
   bids?: Prisma.BidUpdateManyWithoutCompanyNestedInput
@@ -720,6 +749,7 @@ export type CompanyUncheckedUpdateWithoutTurnoversInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUncheckedUpdateManyWithoutCompanyNestedInput
   bids?: Prisma.BidUncheckedUpdateManyWithoutCompanyNestedInput
@@ -738,6 +768,7 @@ export type CompanyCreateWithoutBidsInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverCreateNestedManyWithoutCompanyInput
@@ -756,6 +787,7 @@ export type CompanyUncheckedCreateWithoutBidsInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateUncheckedCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverUncheckedCreateNestedManyWithoutCompanyInput
@@ -790,6 +822,7 @@ export type CompanyUpdateWithoutBidsInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUpdateManyWithoutCompanyNestedInput
@@ -808,6 +841,7 @@ export type CompanyUncheckedUpdateWithoutBidsInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUncheckedUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUncheckedUpdateManyWithoutCompanyNestedInput
@@ -826,6 +860,7 @@ export type CompanyCreateWithoutBanksInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverCreateNestedManyWithoutCompanyInput
@@ -844,6 +879,7 @@ export type CompanyUncheckedCreateWithoutBanksInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateUncheckedCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverUncheckedCreateNestedManyWithoutCompanyInput
@@ -878,6 +914,7 @@ export type CompanyUpdateWithoutBanksInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUpdateManyWithoutCompanyNestedInput
@@ -896,6 +933,7 @@ export type CompanyUncheckedUpdateWithoutBanksInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUncheckedUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUncheckedUpdateManyWithoutCompanyNestedInput
@@ -914,6 +952,7 @@ export type CompanyCreateWithoutGuaranteesInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverCreateNestedManyWithoutCompanyInput
@@ -932,6 +971,7 @@ export type CompanyUncheckedCreateWithoutGuaranteesInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateUncheckedCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverUncheckedCreateNestedManyWithoutCompanyInput
@@ -966,6 +1006,7 @@ export type CompanyUpdateWithoutGuaranteesInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUpdateManyWithoutCompanyNestedInput
@@ -984,6 +1025,7 @@ export type CompanyUncheckedUpdateWithoutGuaranteesInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUncheckedUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1002,6 +1044,7 @@ export type CompanyCreateWithoutProjectsInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverCreateNestedManyWithoutCompanyInput
@@ -1020,6 +1063,7 @@ export type CompanyUncheckedCreateWithoutProjectsInput = {
   licenseExpiry?: Date | string | null
   address?: string | null
   isActive?: boolean
+  scope?: string
   createdAt?: Date | string
   certificates?: Prisma.CertificateUncheckedCreateNestedManyWithoutCompanyInput
   turnovers?: Prisma.AnnualTurnoverUncheckedCreateNestedManyWithoutCompanyInput
@@ -1054,6 +1098,7 @@ export type CompanyUpdateWithoutProjectsInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUpdateManyWithoutCompanyNestedInput
@@ -1072,6 +1117,7 @@ export type CompanyUncheckedUpdateWithoutProjectsInput = {
   licenseExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   certificates?: Prisma.CertificateUncheckedUpdateManyWithoutCompanyNestedInput
   turnovers?: Prisma.AnnualTurnoverUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1166,6 +1212,7 @@ export type CompanySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   licenseExpiry?: boolean
   address?: boolean
   isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
   certificates?: boolean | Prisma.Company$certificatesArgs<ExtArgs>
   turnovers?: boolean | Prisma.Company$turnoversArgs<ExtArgs>
@@ -1186,6 +1233,7 @@ export type CompanySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   licenseExpiry?: boolean
   address?: boolean
   isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["company"]>
 
@@ -1199,6 +1247,7 @@ export type CompanySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   licenseExpiry?: boolean
   address?: boolean
   isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["company"]>
 
@@ -1212,10 +1261,11 @@ export type CompanySelectScalar = {
   licenseExpiry?: boolean
   address?: boolean
   isActive?: boolean
+  scope?: boolean
   createdAt?: boolean
 }
 
-export type CompanyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "name" | "slug" | "panVat" | "licenseClass" | "licenseExpiry" | "address" | "isActive" | "createdAt", ExtArgs["result"]["company"]>
+export type CompanyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "name" | "slug" | "panVat" | "licenseClass" | "licenseExpiry" | "address" | "isActive" | "scope" | "createdAt", ExtArgs["result"]["company"]>
 export type CompanyInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   certificates?: boolean | Prisma.Company$certificatesArgs<ExtArgs>
   turnovers?: boolean | Prisma.Company$turnoversArgs<ExtArgs>
@@ -1248,6 +1298,7 @@ export type $CompanyPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     licenseExpiry: Date | null
     address: string | null
     isActive: boolean
+    scope: string
     createdAt: Date
   }, ExtArgs["result"]["company"]>
   composites: {}
@@ -1687,6 +1738,7 @@ export interface CompanyFieldRefs {
   readonly licenseExpiry: Prisma.FieldRef<"Company", 'DateTime'>
   readonly address: Prisma.FieldRef<"Company", 'String'>
   readonly isActive: Prisma.FieldRef<"Company", 'Boolean'>
+  readonly scope: Prisma.FieldRef<"Company", 'String'>
   readonly createdAt: Prisma.FieldRef<"Company", 'DateTime'>
 }
     
