@@ -154,6 +154,11 @@ model Company {
   licenseExpiry   DateTime?
   address         String?
   isActive        Boolean  @default(true)
+  // Task 28 follow-up — "Tenders-only" companies exist purely to be combined in a JV or run
+  // through the qualification check; they stay out of every other module's company picker (Bank,
+  // Fleet, Projects, HR) so they never get mixed into the main group's own records. GENERAL is the
+  // default so every company that already exists keeps behaving exactly as before.
+  scope           String   @default("GENERAL") // GENERAL | TENDER_ONLY
   createdAt       DateTime @default(now())
 
   certificates    Certificate[]
@@ -192,6 +197,16 @@ model Certificate {
   keyActivities      Json?
   outstandingAmount  Decimal?  @db.Decimal(15, 2)
   isOpenBid          Boolean   @default(true)
+  // Task 28 follow-up — the certificate's own uploaded file (PDF, via Cloudflare R2 — same
+  // pipeline as tender documents) and the text pdf.js pulled out of it in the browser right after
+  // upload, so the certificate's content is searchable without opening the file. Image uploads
+  // (a photographed/scanned certificate with no text layer) are not supported yet — that needs a
+  // real OCR pipeline (Tesseract, Nepali + English), which is a separate, larger build.
+  fileStorageKey     String?
+  fileStatus         String?  // PENDING | READY
+  fileName           String?
+  fileSizeBytes      Int?
+  ocrText            String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

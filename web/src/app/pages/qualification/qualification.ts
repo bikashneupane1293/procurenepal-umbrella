@@ -16,6 +16,24 @@ const loadReport = () => import('../../core/report');
     <h1>Qualification Check</h1>
     <p class="sub">Check one, several or all of your companies against a saved tender, or try quick numbers before you add the tender.</p>
 
+    @if (sbd().length) {
+      <div class="panel sbd-panel">
+        <div class="bar tight"><h2>📄 Current PPMO Standard Bidding Documents</h2><button class="btn light small" (click)="sbdOpen.set(!sbdOpen())">{{ sbdOpen() ? 'Hide' : 'Show' }}</button></div>
+        @if (sbdOpen()) {
+          <p class="help">Kept current by your Super Admin (there is no PPMO feed that updates this automatically). Cross-check the qualification clauses you use here against these.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Category</th><th>Title</th><th>Version</th><th>Issued</th><th></th></tr></thead>
+            <tbody>
+              @for (s of sbd(); track s.id) {
+                <tr><td>{{ s.category }}</td><td>{{ s.title }}</td><td>{{ s.version }}</td><td>{{ s.issuedDate || '—' }}</td>
+                  <td>@if (s.link) { <a class="link" [href]="s.link" target="_blank" rel="noopener">Open →</a> }</td></tr>
+              }
+            </tbody>
+          </table></div>
+        }
+      </div>
+    }
+
     <div class="panel">
       <div class="tabs">
         <button class="tab" [class.on]="mode() === 'tender'" (click)="mode.set('tender')">Against a saved tender</button>
@@ -144,6 +162,8 @@ export class QualificationPage {
   detail = signal<any>(null);
   tenderId = '';
   q: any = { estimateAmount: null, requiredTurnover: null, requiredSimilarValue: null, requiredBidCapacity: null };
+  sbd = signal<any[]>([]);
+  sbdOpen = signal(false);
 
   allSelected = computed(() => this.companies().length > 0 && this.selected().size === this.companies().length);
   failedCount = computed(() => this.results().filter((r) => r.error).length);
@@ -151,6 +171,7 @@ export class QualificationPage {
   constructor() {
     this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l), error: (e) => this.error.set(errorText(e)) });
     this.data.getTenders().subscribe({ next: (l) => this.tenders.set(l), error: () => {} });
+    this.data.getSbdList().then((r: any) => this.sbd.set(r.items ?? [])).catch(() => {});
   }
 
   toggle(id: string) {

@@ -61,4 +61,20 @@ export class CertificateController {
   remove(@CurrentUser('tenantId') tenantId: string, @Param('id') id: string) {
     return this.certificateService.remove(tenantId, id);
   }
+
+  // Task 28 follow-up — one uploaded PDF per certificate, stored in Cloudflare R2
+  @Post('certificates/:id/upload')
+  startUpload(@CurrentUser('tenantId') tenantId: string, @Param('id') id: string, @Body() body: any) {
+    return this.certificateService.startUpload(tenantId, id, body);
+  }
+
+  @Post('certificates/:id/upload/complete')
+  completeUpload(@CurrentUser('tenantId') tenantId: string, @Param('id') id: string, @Body() body: any) {
+    return this.certificateService.completeUpload(tenantId, id, body);
+  }
+
+  @Post('certificates/:id/open')
+  openFile(@CurrentUser('tenantId') tenantId: string, @Param('id') id: string, @Body() body: any) {
+    return this.certificateService.openFile(tenantId, id, body?.download === true);
+  }
 }

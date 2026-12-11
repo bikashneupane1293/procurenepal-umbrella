@@ -138,7 +138,7 @@ export class DashboardPage {
 
   constructor() {
     this.data.alerts().then((l) => this.alerts.set(l)).catch(() => this.alerts.set([]));
-    this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l.length), error: () => this.companies.set(0) });
+    this.data.getCompanies('GENERAL').subscribe({ next: (l) => this.companies.set(l.length), error: () => this.companies.set(0) });
     this.data.getCertificates().subscribe({ next: (l) => this.certificates.set(l.length), error: () => this.certificates.set(0) });
     this.data.getTenders().subscribe({ next: (l) => this.tenders.set(l.length), error: () => this.tenders.set(0) });
   }

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsDateString } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsDateString, IsIn } from 'class-validator';
 
 export class CreateCompanyDto {
   @IsString()
@@ -24,4 +24,10 @@ export class CreateCompanyDto {
   @IsString()
   @IsOptional()
   address?: string;
+
+  // Task 28 follow-up — GENERAL (default, the main group's own companies) or TENDER_ONLY (exists
+  // only to be combined in a JV or checked for qualification; hidden from every other module).
+  @IsIn(['GENERAL', 'TENDER_ONLY'])
+  @IsOptional()
+  scope?: 'GENERAL' | 'TENDER_ONLY';
 }

@@ -222,7 +222,7 @@ export class ProjectsPage {
 
   constructor() {
     this.load();
-    this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l), error: () => {} });
+    this.data.getCompanies('GENERAL').subscribe({ next: (l) => this.companies.set(l), error: () => {} });
   }
 
   statusLabel(s: string) { return PROJECT_STATUS_LABEL[s] ?? s; }

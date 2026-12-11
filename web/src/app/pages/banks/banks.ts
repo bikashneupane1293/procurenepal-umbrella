@@ -180,7 +180,7 @@ export class BanksPage {
 
   constructor() {
     this.load();
-    this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l), error: () => {} });
+    this.data.getCompanies('GENERAL').subscribe({ next: (l) => this.companies.set(l), error: () => {} });
   }
 
   accountLabel(k: string) { return ACCOUNT_LABEL[k] ?? k; }

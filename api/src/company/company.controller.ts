@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { CompanyService } from './company.service';
 import { CreateCompanyDto } from './dto/create-company.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
@@ -16,8 +16,8 @@ export class CompanyController {
   }
 
   @Get()
-  findAll(@CurrentUser('tenantId') tenantId: string) {
-    return this.companyService.findAll(tenantId);
+  findAll(@CurrentUser('tenantId') tenantId: string, @Query('scope') scope?: string) {
+    return this.companyService.findAll(tenantId, scope);
   }
 
   @Get(':id')

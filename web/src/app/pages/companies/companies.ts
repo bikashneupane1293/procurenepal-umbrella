@@ -92,7 +92,17 @@ const loadExcel = () => import('../../core/excel');
             <label>Address</label>
             <input name="address" [(ngModel)]="form.address" placeholder="e.g. Baneshwor, Kathmandu" />
           </div>
+          <div>
+            <label>Company type</label>
+            <select name="scope" [(ngModel)]="form.scope">
+              <option value="GENERAL">General — part of the main group</option>
+              <option value="TENDER_ONLY">Tenders-only — for JV / qualification only</option>
+            </select>
+          </div>
         </div>
+        @if (form.scope === 'TENDER_ONLY') {
+          <p class="help">This company will only appear inside the Tenders module (Bid Information, Certificates, Qualification check, JV combination) — it stays out of Bank, Fleet, Projects and HR company pickers, so it never gets mixed into the main group's own records.</p>
+        }
         <div class="actions">
           <button class="btn" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : (editId() ? 'Save Changes' : 'Save Company') }}</button>
           <button class="btn light" type="button" (click)="showForm.set(false); editId.set('')">Cancel</button>
@@ -152,12 +162,13 @@ const loadExcel = () => import('../../core/excel');
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Company Name</th><th>PAN / VAT</th><th>License</th><th>License Expiry</th><th>Address</th><th></th></tr>
+              <tr><th>Company Name</th><th>Type</th><th>PAN / VAT</th><th>License</th><th>License Expiry</th><th>Address</th><th></th></tr>
             </thead>
             <tbody>
               @for (c of companies(); track c.id) {
                 <tr>
                   <td><strong>{{ c.name }}</strong></td>
+                  <td>@if (c.scope === 'TENDER_ONLY') { <span class="tag" style="background:#e0f2fe;color:#0369a1">Tenders-only</span> } @else { <span class="tag" style="background:#f3f4f6;color:#6b7280">General</span> }</td>
                   <td>{{ c.panVat || '—' }}</td>
                   <td>@if (c.licenseClass) { <span class="tag gold">Class {{ c.licenseClass }}</span> } @else { — }</td>
                   <td>{{ both(c.licenseExpiry) }}</td>
@@ -175,7 +186,7 @@ const loadExcel = () => import('../../core/excel');
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="6" class="empty">No companies yet. Click <strong>+ Add Company</strong> to add your first one.</td></tr>
+                <tr><td colspan="7" class="empty">No companies yet. Click <strong>+ Add Company</strong> to add your first one.</td></tr>
               }
             </tbody>
           </table>
@@ -239,7 +250,7 @@ export class CompaniesPage {
   }
 
   emptyForm() {
-    return { name: '', panVat: '', licenseClass: '', licenseExpiry: '', address: '' };
+    return { name: '', panVat: '', licenseClass: '', licenseExpiry: '', address: '', scope: 'GENERAL' as 'GENERAL' | 'TENDER_ONLY' };
   }
 
   load() {
@@ -328,6 +339,7 @@ export class CompaniesPage {
     this.form = {
       name: c.name ?? '', panVat: c.panVat ?? '', licenseClass: c.licenseClass ?? '',
       licenseExpiry: c.licenseExpiry ? String(c.licenseExpiry).slice(0, 10) : '', address: c.address ?? '',
+      scope: (c.scope === 'TENDER_ONLY' ? 'TENDER_ONLY' : 'GENERAL'),
     };
     this.formError.set('');
     this.okMsg.set('');
@@ -437,6 +449,7 @@ export class CompaniesPage {
     if (f.licenseClass) body.licenseClass = f.licenseClass; else if (editing) body.licenseClass = null;
     if (f.licenseExpiry) body.licenseExpiry = f.licenseExpiry; else if (editing) body.licenseExpiry = null;
     if (f.address.trim()) body.address = f.address.trim(); else if (editing) body.address = null;
+    body.scope = f.scope;
 
     this.saving.set(true);
     this.formError.set('');

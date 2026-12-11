@@ -10,6 +10,9 @@ import { DateField } from '../../shared/date-field';
 import { adToBs } from '../../core/nepali-date';
 import { PdfFill, PdfApply } from '../../shared/pdf-fill';
 import { nptToday } from '../../core/nepal-time';
+import { putSigned, fileSize } from '../../core/tender-files';
+import { PdfDocumentHandle } from '../../core/pdf-document';
+import { exportText } from '../../core/pdf-text-layout';
 
 // The Excel tools are loaded only when needed, so the app stays fast
 const loadExcel = () => import('../../core/excel');
@@ -284,6 +287,11 @@ interface ActivityRow { name: string; unit: string; fiscalYear: string; quantity
                     @if (c.completionStatus === 'in_progress') {
                       <div class="help">⏳ Remaining: {{ c.outstandingAmount != null ? 'Rs ' + (toNum(c.outstandingAmount) | number: '1.0-0') : 'not entered' }}{{ c.isOpenBid === false ? ' · not counted in the 5-contract limit' : '' }}</div>
                     }
+                    @if (c.fileStatus === 'READY') {
+                      <div class="help">📎 {{ c.fileName }} ({{ fsz(c.fileSizeBytes) }}) — <a class="link" (click)="viewFile(c)">View</a>@if (c.ocrText) { · text extracted, searchable }</div>
+                    } @else if (uploadingId() === c.id) {
+                      <div class="help">⬆ Uploading… {{ uploadPct() }}%</div>
+                    }
                     @if (c.keyActivities?.length) {
                       <table class="mini">
                         @for (a of c.keyActivities; track $index) {
@@ -305,7 +313,14 @@ interface ActivityRow { name: string; unit: string; fiscalYear: string; quantity
                     @if (c.verificationStatus === 'verified') { <span class="tag gold">Checked</span> }
                     @else { <span class="tag warn">Not checked</span> }
                   </td>
-                  <td class="row-actions"><button class="btn light small" (click)="openEdit(c)">Edit</button> <button class="btn danger" (click)="remove(c)">Delete</button></td>
+                  <td class="row-actions">
+                    <button class="btn light small" (click)="openEdit(c)">Edit</button>
+                    <label class="btn light small upload-label" [class.disabled]="uploadingId() === c.id">
+                      {{ c.fileStatus === 'READY' ? 'Replace file' : '⬆ Upload PDF' }}
+                      <input type="file" accept="application/pdf" hidden [disabled]="uploadingId() === c.id" (change)="uploadFile(c, $event)" />
+                    </label>
+                    <button class="btn danger" (click)="remove(c)">Delete</button>
+                  </td>
                 </tr>
               } @empty {
                 <tr><td colspan="9" class="empty">No certificates yet.</td></tr>
@@ -335,6 +350,8 @@ interface ActivityRow { name: string; unit: string; fiscalYear: string; quantity
     label.inline { display: inline-flex; gap: 6px; align-items: center; }
     label.inline input { width: auto; }
     .row-actions { white-space: nowrap; }
+    .upload-label { display: inline-flex; align-items: center; cursor: pointer; }
+    .upload-label.disabled { opacity: .5; pointer-events: none; }
     .btn.small { padding: 6px 12px; }
   `],
 })
@@ -630,5 +647,59 @@ export class CertificatesPage {
       next: () => { this.okMsg.set(`🗑️ "${c.projectName}" was deleted.`); this.load(); },
       error: (err) => this.loadError.set(errorText(err)),
     });
+  }
+
+  // ---------- Certificate file upload (Task 28 follow-up) ----------
+  // PDF only for now — image uploads (a photographed/scanned certificate with no text layer) need
+  // a real OCR pipeline (Tesseract, Nepali + English), which is a separate, larger build.
+  uploadingId = signal('');
+  uploadPct = signal(0);
+
+  fsz(bytes: number | null | undefined) { return fileSize(bytes); }
+
+  async uploadFile(c: any, ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      this.loadError.set('Only PDF files can be uploaded here for now — scan the certificate to PDF first. (Photo/image uploads need an OCR step that is not built yet.)');
+      return;
+    }
+    this.loadError.set('');
+    this.uploadingId.set(c.id);
+    this.uploadPct.set(0);
+    try {
+      // Extract the PDF's own text in the browser (pdf.js, already used by the Tender Reader) —
+      // works for a digitally-issued or already-text-layered certificate; a pure scanned image
+      // with no text layer will simply yield little or no text, which is expected until OCR exists.
+      let ocrText = '';
+      try {
+        const handle = await PdfDocumentHandle.open(file);
+        const layouts = await handle.extractAll();
+        ocrText = exportText(layouts).trim();
+        await handle.destroy();
+      } catch {
+        // not fatal — the file still uploads; it just won't be text-searchable
+      }
+      const start = await this.data.startCertificateUpload(c.id, { fileName: file.name, sizeBytes: file.size });
+      await putSigned(start.uploadUrl, file, (f) => this.uploadPct.set(Math.round(f * 100)));
+      await this.data.completeCertificateUpload(c.id, { ocrText: ocrText || undefined });
+      this.okMsg.set(`⬆ "${file.name}" uploaded to "${c.projectName}".`);
+      this.load();
+    } catch (err: any) {
+      this.loadError.set('Could not upload the file: ' + (err?.error?.message ?? err?.message ?? 'unknown error'));
+    }
+    this.uploadingId.set('');
+    this.uploadPct.set(0);
+  }
+
+  async viewFile(c: any) {
+    try {
+      const r = await this.data.openCertificateFile(c.id);
+      window.open(r.url, '_blank', 'noopener');
+    } catch (err: any) {
+      this.loadError.set('Could not open the file: ' + (err?.error?.message ?? err?.message ?? 'unknown error'));
+    }
   }
 }

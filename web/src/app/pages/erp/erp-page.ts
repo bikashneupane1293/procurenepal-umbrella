@@ -101,7 +101,7 @@ const pretty = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase().replac
 
             @if (def().lines?.boqSheet) {
               <h3>{{ def().lines.title }}</h3>
-              <app-boq-sheet [projectId]="form.project || ''" [recordId]="cur()?.id" [lines]="lines" [ipcNo]="form.ipcNo || ''" [date]="form.date || ''" [mbNo]="form.mbNo || ''" (info)="onSheet($event)" />
+              <app-boq-sheet [projectId]="form.project || ''" [recordId]="cur()?.id" [lines]="lines" [ipcNo]="form.ipcNo || ''" [date]="form.date || ''" [mbNo]="form.mbNo || ''" [priceAdjustmentPct]="form.priceAdjustmentPct || 0" [advancePct]="form.advancePct || 0" [retentionPct]="form.retentionPct || 0" [taxPct]="form.taxPct || 0" (info)="onSheet($event)" />
             } @else if (def().lines; as ld) {
               <h3>{{ ld.title }}</h3>
               <div class="table-wrap"><table class="lines">

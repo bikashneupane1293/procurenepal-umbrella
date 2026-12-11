@@ -404,7 +404,7 @@ export class BankGuaranteesPage {
 
   constructor() {
     this.load();
-    this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l), error: () => {} });
+    this.data.getCompanies('GENERAL').subscribe({ next: (l) => this.companies.set(l), error: () => {} });
     this.loadBanks();
     this.data.getBids().subscribe({ next: (l) => this.bids.set(l), error: () => {} }); // empty if Bolpatra is off
     this.data.getTenders().subscribe({ next: (l) => this.tenders.set(l), error: () => {} });

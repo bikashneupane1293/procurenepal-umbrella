@@ -27,15 +27,18 @@ export class CompanyService {
     return this.prisma.company.create({
       data: {
         ...dto,
+        scope: dto.scope ?? 'GENERAL',
         tenantId,
         licenseExpiry: dto.licenseExpiry ? new Date(dto.licenseExpiry) : null,
       },
     });
   }
 
-  async findAll(tenantId: string) {
+  // Task 28 follow-up — scope filters out Tenders-only (JV) companies from every picker except
+  // the Bolpatra module's own screens, which pass no scope and see both kinds.
+  async findAll(tenantId: string, scope?: string) {
     return this.prisma.company.findMany({
-      where: { tenantId },
+      where: { tenantId, ...(scope && scope !== 'ALL' ? { scope } : {}) },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -65,7 +68,7 @@ export class CompanyService {
       if (clash) throw new ConflictException('Company with this slug already exists in your workspace');
     }
     const data: any = {};
-    for (const k of ['name', 'slug', 'panVat', 'licenseClass', 'address'] as const) {
+    for (const k of ['name', 'slug', 'panVat', 'licenseClass', 'address', 'scope'] as const) {
       if (dto[k] !== undefined) data[k] = dto[k];
     }
     if (dto.licenseExpiry !== undefined) {

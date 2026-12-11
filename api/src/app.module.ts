@@ -12,6 +12,7 @@ import { FeatureFlagModule } from './feature-flag/feature-flag.module';
 import { CompanyModule } from './company/company.module';
 import { CertificateModule } from './certificate/certificate.module';
 import { WpiModule } from './wpi/wpi.module';
+import { SbdModule } from './sbd/sbd.module';
 import { TurnoverModule } from './turnover/turnover.module';
 import { QualificationModule } from './qualification/qualification.module';
 import { TenderModule } from './tender/tender.module';
@@ -41,6 +42,7 @@ import { BackupModule } from './backup/backup.module';
     CompanyModule,
     CertificateModule,
     WpiModule,
+    SbdModule,
     TurnoverModule,
     QualificationModule,
     TenderModule,

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ConflictException,
@@ -6,10 +7,16 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCertificateDto } from './dto/create-certificate.dto';
 import { UpdateCertificateDto } from './dto/update-certificate.dto';
+import { READ_URL_SECONDS, StorageService, UPLOAD_URL_SECONDS } from '../storage/storage.service';
+
+// Task 28 follow-up — one PDF per certificate, stored in Cloudflare R2 the same way tender
+// documents are (see tender-documents.service.ts). 50 MB is generous for a scanned certificate.
+export const MAX_CERTIFICATE_FILE_BYTES = 50 * 1024 * 1024;
+const certificateKey = (tenantId: string, certId: string) => `t/${tenantId}/certificates/${certId}.pdf`;
 
 @Injectable()
 export class CertificateService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private storage: StorageService) {}
 
   async create(tenantId: string, companyId: string, dto: CreateCertificateDto) {
     const company = await this.prisma.company.findFirst({
@@ -131,6 +138,37 @@ export class CertificateService {
     }
 
     return certificate;
+  }
+
+  /** 1 of 3 — the browser asks for a presigned PUT URL for this certificate's one PDF. */
+  async startUpload(tenantId: string, id: string, body: any) {
+    const cert = await this.findOne(tenantId, id);
+    if (!this.storage.enabled()) this.storage.signedUrl('PUT', 'x', 1); // throws the plain "not set up" message
+    const size = Number(body?.sizeBytes);
+    if (!Number.isInteger(size) || size <= 0) throw new BadRequestException('sizeBytes is required');
+    if (size > MAX_CERTIFICATE_FILE_BYTES) throw new BadRequestException(`The file is larger than ${MAX_CERTIFICATE_FILE_BYTES / 1024 / 1024} MB.`);
+    const fileName = String(body?.fileName ?? 'certificate.pdf').replace(/[\\/\r\n\t"<>|?*:]+/g, ' ').trim().slice(0, 200) || 'certificate.pdf';
+    const key = certificateKey(tenantId, cert.id);
+    await this.prisma.certificate.update({ where: { id: cert.id }, data: { fileStorageKey: key, fileStatus: 'PENDING', fileName, fileSizeBytes: size } });
+    return { uploadUrl: this.storage.signedUrl('PUT', key, UPLOAD_URL_SECONDS), headers: { 'content-type': 'application/pdf' } };
+  }
+
+  /** 2 of 3 — the browser already extracted the PDF's text (pdf.js, client-side) and PUT the file to R2; confirm it landed and save the text. */
+  async completeUpload(tenantId: string, id: string, body: any) {
+    const cert: any = await this.findOne(tenantId, id);
+    if (cert.fileStatus !== 'PENDING' || !cert.fileStorageKey) throw new BadRequestException('This certificate has no upload waiting.');
+    const head = await this.storage.head(cert.fileStorageKey);
+    if (!head) throw new BadRequestException('The file has not reached storage yet — please upload it again.');
+    const ocrText = typeof body?.ocrText === 'string' ? body.ocrText.slice(0, 200000) : null;
+    return this.prisma.certificate.update({ where: { id: cert.id }, data: { fileStatus: 'READY', fileSizeBytes: head.size, ocrText } });
+  }
+
+  /** 3 of 3 — a short-lived link to view or download the stored PDF. */
+  async openFile(tenantId: string, id: string, download = false) {
+    const cert: any = await this.findOne(tenantId, id);
+    if (cert.fileStatus !== 'READY' || !cert.fileStorageKey) throw new BadRequestException('This certificate has no uploaded file yet.');
+    const opt = download ? { downloadAs: cert.fileName ?? 'certificate.pdf' } : { inlineAs: cert.fileName ?? 'certificate.pdf' };
+    return { url: this.storage.signedUrl('GET', cert.fileStorageKey, READ_URL_SECONDS, opt), fileName: cert.fileName, expiresInSeconds: READ_URL_SECONDS };
   }
 
   async remove(tenantId: string, id: string) {

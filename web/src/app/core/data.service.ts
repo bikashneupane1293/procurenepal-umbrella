@@ -69,6 +69,11 @@ export class DataService {
   // ---------- WPI (Wholesale Price Index) table — Super Admin only ----------
   adminWpi(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/wpi`)); }
   adminSaveWpi(values: Record<string, number>): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/wpi`, { values })); }
+
+  // ---------- PPMO Standard Bidding Documents (SBD) reference library ----------
+  // Readable by any signed-in user; only adminSaveSbd() is Super Admin only (enforced server-side).
+  getSbdList(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/sbd`)); }
+  adminSaveSbd(items: any[]): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/sbd`, { items })); }
   adminSetModules(id: string, body: { modules?: string[]; usePlanDefault?: boolean }): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/tenants/${id}/modules`, body)); }
   adminSetPlan(id: string, body: any): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants/${id}/plan`, body)); }
   adminToggleActive(id: string, isActive: boolean): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/admin/tenants/${id}/active`, { isActive })); }
@@ -76,8 +81,11 @@ export class DataService {
   adminBilling(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/billing`)); }
 
   // ---------- Companies ----------
-  getCompanies(): Observable<any[]> {
-    return this.http.get(`${API_URL}/companies`).pipe(map(toList));
+  // Task 28 follow-up — pass 'GENERAL' from any picker outside the Bolpatra module so
+  // Tenders-only (JV) companies never show up mixed in with the main group's own records.
+  getCompanies(scope?: 'GENERAL' | 'TENDER_ONLY'): Observable<any[]> {
+    const qs = scope ? `?scope=${scope}` : '';
+    return this.http.get(`${API_URL}/companies${qs}`).pipe(map(toList));
   }
   createCompany(body: any): Observable<any> {
     return this.http.post(`${API_URL}/companies`, body);
@@ -87,6 +95,17 @@ export class DataService {
   }
   deleteCompany(id: string): Observable<any> {
     return this.http.delete(`${API_URL}/companies/${id}`);
+  }
+
+  // ---------- Certificate file upload (Task 28 follow-up — PDF only, via Cloudflare R2) ----------
+  startCertificateUpload(certId: string, body: { fileName: string; sizeBytes: number }): Promise<any> {
+    return firstValueFrom(this.http.post<any>(`${API_URL}/certificates/${certId}/upload`, body));
+  }
+  completeCertificateUpload(certId: string, body: { ocrText?: string }): Promise<any> {
+    return firstValueFrom(this.http.post<any>(`${API_URL}/certificates/${certId}/upload/complete`, body));
+  }
+  openCertificateFile(certId: string, download = false): Promise<any> {
+    return firstValueFrom(this.http.post<any>(`${API_URL}/certificates/${certId}/open`, { download }));
   }
 
   // ---------- Audited annual turnover ----------
