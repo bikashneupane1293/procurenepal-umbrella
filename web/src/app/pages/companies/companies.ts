@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DataService, errorText } from '../../core/data.service';
 import { UI_STYLES } from '../../core/ui-styles';
 import { AuthService } from '../../core/auth.service';
@@ -245,8 +245,20 @@ export class CompaniesPage {
     return `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
   });
 
+  private route = inject(ActivatedRoute);
+
   constructor() {
     this.load();
+    const openId = this.route.snapshot.queryParamMap.get('turnover');
+    if (openId) {
+      this.data.getCompanies().subscribe({
+        next: (list) => {
+          const c = list.find((x: any) => x.id === openId);
+          if (c) this.openTurnover(c);
+        },
+        error: () => {},
+      });
+    }
   }
 
   emptyForm() {

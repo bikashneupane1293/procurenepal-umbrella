@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 /**
  * Shows a qualification result (single company or JV) from the engine:
@@ -8,7 +9,7 @@ import { DecimalPipe } from '@angular/common';
 @Component({
   selector: 'app-qual-result',
   standalone: true,
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   template: `
     @if (r(); as r) {
       <div class="verdict" [class]="tone()">
@@ -16,6 +17,13 @@ import { DecimalPipe } from '@angular/common';
         <div class="summary">{{ r.summary }}</div>
         @if (r.suggestedJvRole) {
           <div class="role">Suggested JV role: <strong>{{ r.suggestedJvRole === 'LEAD' ? 'Lead partner' : 'Partner' }}</strong></div>
+        }
+        @if (r.companyId) {
+          <div class="profile-links">
+            This company's entered profile:
+            <a class="link" routerLink="/companies" [queryParams]="{ turnover: r.companyId }">Audited turnover →</a>
+            <a class="link" routerLink="/certificates" [queryParams]="{ company: r.companyId }">Certificates →</a>
+          </div>
         }
       </div>
 
@@ -53,6 +61,87 @@ import { DecimalPipe } from '@angular/common';
                 <td class="num">{{ fmt(c.actual, c.unit) }}</td>
                 <td class="why">{{ c.reason }}</td>
               </tr>
+              @if (c.details) {
+                <tr class="brk">
+                  <td colspan="5">
+                    <details>
+                      <summary>Show the numbers behind this — entered value and WPI-adjusted value</summary>
+
+                      @if (c.details.years) {
+                        <table class="sub">
+                          <thead><tr><th>Fiscal year</th><th class="num">Entered (before WPI)</th><th class="num">WPI-adjusted (after WPI)</th><th></th></tr></thead>
+                          <tbody>
+                            @for (y of c.details.years; track y.fiscalYear) {
+                              <tr>
+                                <td>{{ y.fiscalYear }}</td>
+                                <td class="num">{{ fmt(y.raw, 'NPR') }}</td>
+                                <td class="num">{{ fmt(y.wpiAdjusted, 'NPR') }}</td>
+                                <td>@if (y.used) { <span class="tag gold">used in average</span> }</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                        <div class="note">
+                          Source: {{ c.details.source === 'AUDITED' ? 'audited annual turnover, entered on the Companies page' : c.details.source === 'CERTIFICATES' ? 'estimated from experience certificates (no audited turnover entered)' : 'none entered' }}.
+                          The best years (WPI-adjusted to current prices) are averaged to get "You have" above.
+                        </div>
+                      }
+
+                      @if (c.details.candidates) {
+                        <table class="sub">
+                          <thead><tr><th>Project</th><th>FY</th><th class="num">JV share</th><th class="num">WPI-adjusted</th><th class="num">Counted</th><th></th></tr></thead>
+                          <tbody>
+                            @for (s of c.details.candidates; track $index) {
+                              <tr>
+                                <td>{{ s.project }}</td>
+                                <td>{{ s.fiscalYear }}</td>
+                                <td class="num">{{ s.jvShare }}%</td>
+                                <td class="num">{{ fmt(s.wpiAdjusted, 'NPR') }}</td>
+                                <td class="num">{{ fmt(s.counted, 'NPR') }}</td>
+                                <td>@if (s.meets) { <span class="tag gold">meets</span> }</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                        <div class="note">"WPI-adjusted" brings the certificate's value to current prices; "Counted" also applies the JV share, if that rule is on.</div>
+                      }
+
+                      @if (c.details.formula) {
+                        <div class="note">
+                          Formula: {{ c.details.formula }} — M = {{ c.details.M }}, A (average annual turnover, WPI-adjusted) = {{ fmt(c.details.A, 'NPR') }}, B (running-contract commitment) = {{ fmt(c.details.B, 'NPR') }}.
+                          {{ c.details.note }}
+                        </div>
+                        @if (c.details.fin5?.length) {
+                          <table class="sub">
+                            <thead><tr><th>Running contract</th><th class="num">Outstanding</th><th class="num">Months left</th><th class="num">Annual value (B)</th></tr></thead>
+                            <tbody>
+                              @for (f of c.details.fin5; track $index) {
+                                <tr>
+                                  <td>{{ f.project }}</td>
+                                  <td class="num">{{ fmt(f.outstanding, 'NPR') }}</td>
+                                  <td class="num">{{ f.remainingMonths }}</td>
+                                  <td class="num">{{ fmt(f.annualValue, 'NPR') }}</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        }
+                      }
+
+                      @if (c.details.perYear) {
+                        <table class="sub">
+                          <thead><tr><th>Fiscal year</th><th class="num">Quantity</th></tr></thead>
+                          <tbody>
+                            @for (p of objEntries(c.details.perYear); track p[0]) {
+                              <tr><td>{{ p[0] }}</td><td class="num">{{ p[1] }}</td></tr>
+                            }
+                          </tbody>
+                        </table>
+                      }
+                    </details>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -102,6 +191,13 @@ import { DecimalPipe } from '@angular/common';
     .warn-list ul { margin: 6px 0 0 18px; padding: 0; }
     .foot { font-size: 11px; color: #6b7280; margin-top: 10px; }
     .disc { margin-top: 4px; font-style: italic; }
+    .profile-links { margin-top: 8px; font-size: 12px; }
+    .profile-links .link { margin-left: 8px; }
+    tr.brk td { padding: 0 10px 10px; border-bottom: 1px solid #eef0f2; }
+    details summary { cursor: pointer; font-size: 12px; color: #1e3a5f; font-weight: 600; padding: 6px 0; }
+    table.sub { margin-top: 6px; font-size: 12px; }
+    table.sub th { background: #f3f4f6; }
+    .note { font-size: 11px; color: #6b7280; margin-top: 4px; }
   `],
 })
 export class QualResult {
@@ -125,6 +221,10 @@ export class QualResult {
     const n = Math.round(Number(v) * 100) / 100;
     const s = n.toLocaleString('en-IN', { maximumFractionDigits: unit === 'NPR' ? 0 : 2 });
     return unit === 'NPR' ? 'Rs ' + s : `${s} ${unit}`;
+  }
+
+  objEntries(o: Record<string, any>): [string, any][] {
+    return Object.entries(o ?? {});
   }
 }
 
