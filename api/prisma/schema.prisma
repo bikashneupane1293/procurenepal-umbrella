@@ -346,7 +346,7 @@ model TenderRequirement {
   tenderId          String
   tender            Tender    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
   // TURNOVER | SIMILAR_CONTRACT | KEY_ACTIVITY | GENERAL_EXPERIENCE | FINANCIAL_RESOURCES | BID_CAPACITY
-  // | PERSONNEL | EQUIPMENT | COMPLETION_PERIOD | BID_SECURITY | BID_VALIDITY | PRICE_ADJUSTMENT
+  // | PERSONNEL | EQUIPMENT | COMPLETION_PERIOD | BID_SECURITY | BID_VALIDITY | PRICE_ADJUSTMENT | BID_DOC_FEE
   kind              String
   label             String
   data              Json

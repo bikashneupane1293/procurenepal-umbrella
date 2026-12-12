@@ -65,6 +65,11 @@ describe('extractRequirements — real Pheme Khola bridge document (IFB + BDS + 
     expect(k('PRICE_ADJUSTMENT')[0].data).toEqual({ applies: true });
   });
 
+  it('bid document fee: NRs 3,000, non-refundable (Task 32)', () => {
+    expect(k('BID_DOC_FEE')[0].data).toEqual({ amountNPR: 3000 });
+    expect(k('BID_DOC_FEE')[0].label).toMatch(/non-refundable/);
+  });
+
   it('reports the blank personnel and equipment tables honestly', () => {
     expect(k('PERSONNEL')[0].data).toEqual({ rows: [], blank: true });
     expect(k('EQUIPMENT')[0].data).toEqual({ rows: [], blank: true });
@@ -120,6 +125,11 @@ describe('extractRequirements — other common wordings', () => {
     expect(k('PRICE_ADJUSTMENT')[0].data).toEqual({ applies: false });
     expect(k('BID_VALIDITY')[0].data).toEqual({ days: 120 });
     expect(k('BID_SECURITY')[0].data).toEqual({ amountNPR: 2500000, validBeyondDays: 30 });
+  });
+
+  it('bid document fee under a different wording ("Cost of Bidding Document")', () => {
+    const [f] = extractRequirements('Cost of Bidding Document: NRs 2,000 (non-refundable)').filter((r) => r.kind === 'BID_DOC_FEE');
+    expect(f.data).toEqual({ amountNPR: 2000 });
   });
 
   it('reads filled-in personnel rows', () => {

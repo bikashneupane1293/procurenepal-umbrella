@@ -8,7 +8,7 @@
 export type RequirementKind =
   | 'TURNOVER' | 'SIMILAR_CONTRACT' | 'KEY_ACTIVITY' | 'GENERAL_EXPERIENCE' | 'FINANCIAL_RESOURCES'
   | 'BID_CAPACITY' | 'PERSONNEL' | 'EQUIPMENT' | 'COMPLETION_PERIOD' | 'BID_SECURITY'
-  | 'BID_VALIDITY' | 'PRICE_ADJUSTMENT';
+  | 'BID_VALIDITY' | 'PRICE_ADJUSTMENT' | 'BID_DOC_FEE';
 
 export interface FoundRequirement {
   kind: RequirementKind;
@@ -35,6 +35,7 @@ export const KIND_LABEL: Record<RequirementKind, string> = {
   BID_SECURITY: 'Bid security',
   BID_VALIDITY: 'Bid validity',
   PRICE_ADJUSTMENT: 'Price adjustment',
+  BID_DOC_FEE: 'Bid document fee',
 };
 
 // ---------------------------------------------------------------- small helpers
@@ -242,6 +243,30 @@ function bidSecurity(text: string): FoundRequirement | null {
   return { kind: 'BID_SECURITY', label: `Bid security ≥ ${npr(v.value)}` + (beyond != null ? `, valid ${beyond} days beyond bid validity` : ''), data, sourceText: v.source, confidence: v.confidence, note: v.note };
 }
 
+// Task 32 (Dec 12 spec'd, built same round): the small, non-refundable fee the IFB charges just to
+// obtain/purchase the bidding document — a different, much smaller amount than the Bid Security.
+// Deliberately does NOT reuse moneyAmounts() here: that helper floors every amount at 1 lakh
+// (NRs 100,000) to keep page numbers and clause numbers out of the big-money fields (turnover, bid
+// capacity, bid security, etc.) — but a real bid document fee is always small (a few thousand
+// rupees), so that floor would silently discard every real value. Requires an explicit Rs/NRs/NPR
+// prefix right before the number instead, which is enough to reject stray numbers (clause refs,
+// page numbers) inside the short anchor window without needing a size floor.
+function bidDocumentFee(text: string): FoundRequirement | null {
+  const anchor = /\bbid document fee\b|\bcost of (?:the )?bidding document\b|\bdocumentation fee\b|\bcost of bid document\b/i;
+  const amountRe = /\b(?:N\.?\s?Rs\.?|NPR|Rs\.?)\s*:?\s*(\d[\d,]*(?:\.\d+)?)/i;
+  const cands: Candidate<number>[] = [];
+  for (const w of windows(text, anchor, 160)) {
+    const m = w.text.match(amountRe);
+    if (!m) continue;
+    const value = Number(m[1].replace(/,/g, ''));
+    if (!isFinite(value) || value <= 0) continue;
+    cands.push({ value, key: npr(value), source: clip(w.text), strong: /non.?refundable/i.test(w.text) });
+  }
+  const v = vote(cands);
+  if (!v) return null;
+  return { kind: 'BID_DOC_FEE', label: `Bid document fee: ${npr(v.value)} (non-refundable)`, data: { amountNPR: v.value }, sourceText: v.source, confidence: v.confidence, note: v.note };
+}
+
 // ---------------------------------------------------------------- periods and yes/no
 function bidValidity(text: string): FoundRequirement | null {
   const cands: Candidate<number>[] = [];
@@ -399,6 +424,7 @@ export function extractRequirements(text: string): FoundRequirement[] {
     tableAfter(t, /^Equipment Requirements$/i, 'EQUIPMENT'),
     completionPeriod(t),
     bidSecurity(t),
+    bidDocumentFee(t),
     bidValidity(t),
     priceAdjustment(t),
   ];
