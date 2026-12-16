@@ -79,7 +79,8 @@ export class TenderService {
     // qualification amounts the Reader saved, see tender-estimate.ts) and how many of those
     // requirement rows still need a person to check them. One extra query for the whole tenant.
     const [tenders, reqs] = await Promise.all([
-      this.prisma.tender.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' } }),
+      // Task 35: the saved document checklist (often large) is only used on the tender page
+      this.prisma.tender.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' }, omit: { readinessChecklist: true } } as any),
       this.prisma.tenderRequirement.findMany({
         where: { tenantId },
         select: { tenderId: true, kind: true, data: true, needsVerification: true },

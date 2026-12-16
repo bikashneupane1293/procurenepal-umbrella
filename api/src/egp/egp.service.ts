@@ -180,13 +180,14 @@ export class EgpService {
     return tenderFromEgp(await this.json(`/api/v1/tenders/${id}`), this.base());
   }
 
-  private async download(doc: EgpDoc): Promise<{ bytes: Buffer; sha256: string }> {
+  /** Public document download (also used by the Task 35 auto-reader, with a smaller limit). */
+  async downloadDoc(doc: EgpDoc, maxBytes: number = MAX_DOCUMENT_BYTES): Promise<{ bytes: Buffer; sha256: string }> {
     const r = await this.get(doc.url, 90000);
     if (!r.ok) throw new Error(`e-GP answered HTTP ${r.status}`);
     const len = Number(r.headers.get('content-length') ?? 0);
-    if (len > MAX_DOCUMENT_BYTES) throw new Error(`file is larger than ${MAX_DOCUMENT_BYTES / 1024 / 1024} MB`);
+    if (len > maxBytes) throw new Error(`file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`);
     const bytes = Buffer.from(await r.arrayBuffer());
-    if (bytes.length > MAX_DOCUMENT_BYTES) throw new Error(`file is larger than ${MAX_DOCUMENT_BYTES / 1024 / 1024} MB`);
+    if (bytes.length > maxBytes) throw new Error(`file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`);
     if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Error('the download is not a PDF');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     if (doc.sha256 && doc.sha256 !== sha256) throw new Error('the file does not match the checksum published on e-GP');
@@ -254,7 +255,7 @@ export class EgpService {
         continue;
       }
       try {
-        const { bytes, sha256 } = await this.download(doc);
+        const { bytes, sha256 } = await this.downloadDoc(doc);
         if (same) {
           saved.push(await this.docs.upgradeLink(same.id, bytes, sha256, storageKeyFor(tenantId, tender.id, same.id)));
         } else {

@@ -9,4 +9,10 @@ export class AppController {
   getHello(): string {
     return this.appService.getHello();
   }
+
+  /** Task 35: keep-awake target for cron-job.org (every 10 minutes) — no database, no sign-in. */
+  @Get('health')
+  health() {
+    return { ok: true, at: new Date().toISOString() };
+  }
 }

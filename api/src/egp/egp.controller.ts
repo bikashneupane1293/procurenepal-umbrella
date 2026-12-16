@@ -3,13 +3,14 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ModuleGuard, RequireModule } from '../access/module.guard';
 import { EgpService } from './egp.service';
+import { EgpReaderService } from './egp-reader.service';
 
 // Task 18 — public e-GP tenders: browse, preview, import into the workspace
 @Controller('egp')
 @UseGuards(JwtAuthGuard, ModuleGuard)
 @RequireModule('bolpatra')
 export class EgpController {
-  constructor(private readonly egp: EgpService) {}
+  constructor(private readonly egp: EgpService, private readonly reader: EgpReaderService) {}
 
   @Get('tenders')
   list(@Query() q: any) {
@@ -19,6 +20,18 @@ export class EgpController {
   @Get('tenders/:id')
   detail(@Param('id') id: string) {
     return this.egp.detail(id);
+  }
+
+  /** Task 35: where the automatic reading of this tender's bidding document stands. */
+  @Get('read/:tenderId')
+  readStatus(@CurrentUser() u: any, @Param('tenderId') tenderId: string) {
+    return this.reader.forTender(u.tenantId, tenderId, false);
+  }
+
+  /** Task 35: read this tender's bidding document now (queued ahead of the rest, runs in the background). */
+  @Post('read/:tenderId')
+  readNow(@CurrentUser() u: any, @Param('tenderId') tenderId: string) {
+    return this.reader.forTender(u.tenantId, tenderId, true);
   }
 
   @Post('import')

@@ -1,0 +1,198 @@
+// Automatic reading of e-GP bidding documents (Task 35). After each scheduled e-GP sync — and right
+// away when someone clicks "+ Track" — the API downloads the tender's PUBLIC bidding document from
+// bolpatra.gov.np (the same public document link Task 18's import already uses, no sign-in), reads
+// its text on the server and runs the Bid Document Reader's requirement extractor on it. The result
+// is saved as unconfirmed TenderRequirement rows ("to check"), which is what drives the ESTIMATED /
+// ASSUMED amount on the Tenders page — so estimates now appear without anyone opening a PDF.
+//
+// Polite and bounded by design (government server, free-tier API):
+//   • one document at a time, at least READ_GAP_MS apart, through EgpService's own request queue;
+//   • at most EGP_AUTOREAD_PER_RUN documents per run (default 30), tracked tenders first;
+//   • each e-GP tender is read ONCE for all workspaces — the result is cached in PlatformSetting
+//     under `egp-read:<egp id>` and copied to every workspace that has that tender;
+//   • never overwrites anything: rows are only added to a tender that has no requirement rows yet;
+//   • documents over MAX_READ_BYTES are skipped; scanned/image PDFs are marked and not retried;
+//   • switch it off with EGP_AUTOREAD_DISABLED=true on Render.
+// © Cuidado Technology Pvt. Ltd.
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { EgpService, EgpDoc } from './egp.service';
+import { pdfBytesToText } from './reader/pdf-text';
+import { extractRequirements } from './reader/pdf-requirements';
+
+const KEY = 'egp-read:';
+const READ_GAP_MS = 4000;
+const MAX_READ_BYTES = 25 * 1024 * 1024;
+const RETRY_AFTER_MS = 2 * 86_400_000;
+const MAX_ATTEMPTS = 3;
+
+type Cached = { status: 'ok' | 'scanned' | 'nodoc' | 'failed'; at: string; attempts: number; doc?: string; pages?: number; rows?: any[]; error?: string };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The bidding document to read: a real bid document first, e-GP's generated merged one after. */
+export function pickBiddingDoc(docs: EgpDoc[]): EgpDoc | null {
+  const bid = docs.filter((d) => d.kind === 'BIDDING_DOCUMENT');
+  const plain = bid.find((d) => !/merged/i.test(d.title));
+  return plain ?? bid[0] ?? docs.find((d) => d.kind === 'NOTICE') ?? null;
+}
+
+@Injectable()
+export class EgpReaderService {
+  private log = new Logger('EgpReader');
+  private running: Promise<any> | null = null;
+
+  constructor(private prisma: PrismaService, private egp: EgpService) {}
+
+  enabled() { return process.env.EGP_AUTOREAD_DISABLED !== 'true' && !process.env.JEST_WORKER_ID; }
+  perRun() { const n = Number(process.env.EGP_AUTOREAD_PER_RUN); return Number.isFinite(n) && n >= 0 ? Math.min(n, 200) : 30; }
+
+  /** Start a background batch (no-op if one is already running). Never throws. */
+  kick(priorityEgpIds: string[] = []) {
+    if (!this.enabled()) return;
+    if (this.running) { if (priorityEgpIds.length) this.pending.push(...priorityEgpIds); return; }
+    this.running = this.batch(priorityEgpIds)
+      .catch((e) => this.log.warn(`auto-read batch failed: ${e?.message}`))
+      .finally(() => {
+        this.running = null;
+        if (this.pending.length) { const next = this.pending.splice(0); this.kick(next); }
+      });
+  }
+  private pending: string[] = [];
+
+  /** Read up to perRun() not-yet-read open e-GP tenders, the given ones first; then copy results out. */
+  async batch(priority: string[] = []) {
+    await this.applyCached();
+    const queue = await this.queue(priority);
+    let read = 0;
+    for (const egpId of queue.slice(0, Math.max(priority.length, this.perRun()))) {
+      await this.readOne(egpId);
+      read++;
+      await this.applyCached([egpId]);
+      await sleep(READ_GAP_MS);
+    }
+    if (read) this.log.log(`auto-read ${read} e-GP bidding document(s); ${Math.max(0, queue.length - read)} still waiting`);
+    return { read, waiting: Math.max(0, queue.length - read) };
+  }
+
+  /** Open e-GP tenders (any workspace except the demo) whose document hasn't been read yet, best first. */
+  private async queue(priority: string[]) {
+    const now = new Date();
+    const demoId = ((await this.prisma.platformSetting.findUnique({ where: { key: 'demo' } })) as any)?.value?.tenantId ?? null;
+    const rows: any[] = await this.prisma.tender.findMany({
+      where: { egpId: { not: null }, deadlineDate: { gt: now }, ...(demoId ? { tenantId: { not: demoId } } : {}) },
+      select: { egpId: true, tracking: true, procurementCategory: true, publicationDate: true },
+    });
+    const done = new Map<string, Cached>();
+    for (const s of await this.prisma.platformSetting.findMany({ where: { key: { startsWith: KEY } }, select: { key: true, value: true } })) {
+      done.set(s.key.slice(KEY.length), s.value as any);
+    }
+    const best = new Map<string, { tracked: boolean; works: boolean; pub: number }>();
+    for (const r of rows) {
+      const cur = best.get(r.egpId) ?? { tracked: false, works: false, pub: 0 };
+      cur.tracked ||= !!r.tracking;
+      cur.works ||= /works/i.test(r.procurementCategory ?? '');
+      cur.pub = Math.max(cur.pub, r.publicationDate ? +new Date(r.publicationDate) : 0);
+      best.set(r.egpId, cur);
+    }
+    const due = (id: string) => {
+      const c = done.get(id);
+      if (!c) return true;
+      return c.status === 'failed' && c.attempts < MAX_ATTEMPTS && Date.now() - +new Date(c.at) > RETRY_AFTER_MS;
+    };
+    const rest = [...best.entries()]
+      .filter(([id]) => due(id) && !priority.includes(id))
+      .sort(([, a], [, b]) => Number(b.tracked) - Number(a.tracked) || Number(b.works) - Number(a.works) || b.pub - a.pub)
+      .map(([id]) => id);
+    // asked for by a person: always (re)read unless it already read cleanly
+    const asked = priority.filter((id) => { const c = done.get(id); return !c || c.status === 'failed'; });
+    return [...new Set(asked), ...rest];
+  }
+
+  /** Download + read one e-GP tender's bidding document and cache the result. */
+  async readOne(egpId: string): Promise<Cached> {
+    const prev = ((await this.prisma.platformSetting.findUnique({ where: { key: KEY + egpId } })) as any)?.value as Cached | undefined;
+    const attempts = (prev?.attempts ?? 0) + 1;
+    let result: Cached;
+    try {
+      const e = await this.egp.detail(egpId);
+      const doc = pickBiddingDoc(e.documents);
+      if (!doc) {
+        result = { status: 'nodoc', at: new Date().toISOString(), attempts };
+      } else if (doc.sizeBytes && doc.sizeBytes > MAX_READ_BYTES) {
+        result = { status: 'failed', at: new Date().toISOString(), attempts: MAX_ATTEMPTS, doc: doc.title, error: 'document too large to read automatically' };
+      } else {
+        const { bytes } = await this.egp.downloadDoc(doc, MAX_READ_BYTES);
+        const pdf = await pdfBytesToText(new Uint8Array(bytes), 300);
+        if (pdf.scanned) {
+          result = { status: 'scanned', at: new Date().toISOString(), attempts, doc: doc.title, pages: pdf.pages };
+        } else {
+          const rows = extractRequirements(pdf.text).map((r: any) => ({
+            kind: r.kind, label: String(r.label).slice(0, 300), data: r.data,
+            sourceText: r.sourceText ? String(r.sourceText).slice(0, 1000) : null,
+            confidence: Math.max(0, Math.min(1, Number(r.confidence) || 0)),
+          }));
+          result = { status: 'ok', at: new Date().toISOString(), attempts, doc: doc.title, pages: pdf.pages, rows };
+        }
+      }
+    } catch (err: any) {
+      result = { status: 'failed', at: new Date().toISOString(), attempts, error: String(err?.message ?? err).slice(0, 300) };
+      this.log.warn(`auto-read of e-GP ${egpId} failed (attempt ${attempts}): ${result.error}`);
+    }
+    await this.prisma.platformSetting.upsert({
+      where: { key: KEY + egpId },
+      create: { key: KEY + egpId, value: result as any },
+      update: { value: result as any },
+    });
+    return result;
+  }
+
+  /** Copy cached reads into every workspace's tender that has that e-GP id and no requirement rows yet. */
+  async applyCached(onlyEgpIds?: string[]) {
+    const tenders: any[] = await this.prisma.tender.findMany({
+      where: { egpId: onlyEgpIds ? { in: onlyEgpIds } : { not: null }, requirements: { none: {} } },
+      select: { id: true, tenantId: true, egpId: true },
+    });
+    if (!tenders.length) return 0;
+    const ids = [...new Set(tenders.map((t) => t.egpId))];
+    const cache = new Map<string, Cached>();
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = ids.slice(i, i + 500).map((id) => KEY + id);
+      for (const s of await this.prisma.platformSetting.findMany({ where: { key: { in: part } }, select: { key: true, value: true } })) {
+        cache.set(s.key.slice(KEY.length), s.value as any);
+      }
+    }
+    let applied = 0;
+    for (const t of tenders) {
+      const c = cache.get(t.egpId);
+      if (c?.status !== 'ok' || !c.rows?.length) continue;
+      await this.prisma.tenderRequirement.createMany({
+        data: c.rows.map((r: any, i: number) => ({
+          tenantId: t.tenantId, tenderId: t.id, kind: r.kind, label: r.label, data: r.data, sourceText: r.sourceText,
+          confidence: r.confidence, sortOrder: i, needsVerification: true,
+        })),
+      });
+      applied++;
+    }
+    return applied;
+  }
+
+  /** For the web app: one tender of this workspace — optionally start reading it now. */
+  async forTender(tenantId: string, tenderId: string, start: boolean) {
+    const t: any = await this.prisma.tender.findFirst({ where: { id: tenderId, tenantId }, select: { egpId: true } });
+    if (!t?.egpId) return { status: 'not-egp' };
+    const s: any = await this.status(t.egpId);
+    if (start && this.enabled() && (s.status === 'waiting' || s.status === 'failed')) {
+      this.kick([t.egpId]);
+      return { ...s, status: 'reading' };
+    }
+    if (s.status === 'ok') await this.applyCached([t.egpId]); // a workspace that picked it up after the read
+    return s;
+  }
+
+  /** Status for one tender (for the "+ Track" / tender page): read, waiting, scanned, … */
+  async status(egpId: string) {
+    const c = ((await this.prisma.platformSetting.findUnique({ where: { key: KEY + egpId } })) as any)?.value as Cached | undefined;
+    return c ? { status: c.status, at: c.at, doc: c.doc ?? null, pages: c.pages ?? null, error: c.error ?? null, found: c.rows?.length ?? 0 } : { status: 'waiting' };
+  }
+}

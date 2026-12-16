@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, firstValueFrom, timeout } from 'rxjs';
 import { API_URL } from './config';
+import { cacheGet, cacheSet } from './local-cache';
 
 // Accepts either a plain list or a list wrapped as { data: [...] } / { items: [...] }
 function toList(res: any): any[] {
@@ -134,9 +135,53 @@ export class DataService {
   }
 
   // ---------- Tenders ----------
-  getTenders(): Observable<any[]> {
-    return this.http.get(`${API_URL}/tenders`).pipe(map(toList));
+  // Task 35: stale-while-revalidate. The last list this browser saw is shown at once (from memory,
+  // or from IndexedDB after a reload), then the fresh list replaces it when it arrives — so a page
+  // never sits on "Loading…" while the free-tier API wakes up. Any change made through this service
+  // (create / update / delete) skips the cached copy on the next load, so nobody sees stale rows
+  // right after editing. Every subscriber therefore may get two lists: cached first, then fresh.
+  private tendersMem: { key: string; at: number; list: any[] } | null = null;
+  private tendersDirty = false;
+  private tendersKey() {
+    try { const u = JSON.parse(localStorage.getItem('user') || 'null'); return `tenders:${u?.tenantId ?? ''}:${u?.id ?? u?.userId ?? ''}`; } catch { return 'tenders:'; }
   }
+  /** When the shown list was last loaded fresh from the server (null = nothing cached yet). */
+  tendersLoadedAt(): number | null { return this.tendersMem?.key === this.tendersKey() ? this.tendersMem.at : null; }
+  getTenders(): Observable<any[]> {
+    return new Observable<any[]>((sub) => {
+      const key = this.tendersKey();
+      const skipCache = this.tendersDirty;
+      this.tendersDirty = false;
+      let fresh = false;
+      if (!skipCache) {
+        if (this.tendersMem?.key === key) sub.next(this.tendersMem.list);
+        else cacheGet<{ at: number; list: any[] }>(key).then((c) => {
+          if (c?.list && !fresh && !sub.closed) { this.tendersMem = { key, at: c.at, list: c.list }; sub.next(c.list); }
+        });
+      }
+      const req = this.http.get(`${API_URL}/tenders`).pipe(map(toList)).subscribe({
+        next: (list) => {
+          fresh = true;
+          const at = Date.now();
+          this.tendersMem = { key, at, list };
+          cacheSet(key, { at, list });
+          sub.next(list);
+          sub.complete();
+        },
+        error: (e) => sub.error(e),
+      });
+      return () => req.unsubscribe();
+    });
+  }
+  /** A tender row from the cached list, shown instantly on the tender page while it loads. */
+  async cachedTender(id: string): Promise<any | null> {
+    const key = this.tendersKey();
+    const list = this.tendersMem?.key === key ? this.tendersMem.list : (await cacheGet<{ list: any[] }>(key))?.list;
+    return list?.find((t: any) => t.id === id) ?? null;
+  }
+  // Task 35: automatic reading of an e-GP tender's bidding document (server side)
+  egpReadStatus(tenderId: string): Observable<any> { return this.http.get(`${API_URL}/egp/read/${tenderId}`); }
+  egpReadNow(tenderId: string): Observable<any> { return this.http.post(`${API_URL}/egp/read/${tenderId}`, {}); }
   // Task 33 (Dec 16): the Render free-tier API can cold-start for well over the minute the old
   // loading message promised, with nothing telling the person whether it's still working or truly
   // stuck. A 90s client-side ceiling turns "stuck forever" into a real, catchable error so
@@ -145,12 +190,15 @@ export class DataService {
     return this.http.get(`${API_URL}/tenders/${id}`).pipe(timeout(90_000));
   }
   createTender(body: any): Observable<any> {
+    this.tendersDirty = true;
     return this.http.post(`${API_URL}/tenders`, body);
   }
   updateTender(id: string, body: any): Observable<any> {
+    this.tendersDirty = true;
     return this.http.patch(`${API_URL}/tenders/${id}`, body);
   }
   deleteTender(id: string): Observable<any> {
+    this.tendersDirty = true;
     return this.http.delete(`${API_URL}/tenders/${id}`);
   }
 

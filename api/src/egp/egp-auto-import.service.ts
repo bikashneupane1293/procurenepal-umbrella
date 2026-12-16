@@ -10,6 +10,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessService } from '../access/access.service';
 import { EgpService } from './egp.service';
+import { EgpReaderService } from './egp-reader.service';
 import { nptToday, NPT_OFFSET_MINUTES } from '../common/nepal-time';
 
 const SLOT_HOURS = [0, 6, 12, 18];
@@ -24,7 +25,7 @@ export class EgpAutoImportService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('EgpAutoImport');
   private timer: any = null;
 
-  constructor(private prisma: PrismaService, private access: AccessService, private egp: EgpService) {}
+  constructor(private prisma: PrismaService, private access: AccessService, private egp: EgpService, private reader: EgpReaderService) {}
 
   onModuleInit() {
     if (process.env.JEST_WORKER_ID || process.env.EGP_AUTOIMPORT_DISABLED === 'true') return;
@@ -72,6 +73,8 @@ export class EgpAutoImportService implements OnModuleInit, OnModuleDestroy {
         this.log.warn(`auto-import failed for tenant ${t.id}: ${e?.message}`);
       }
     }
-    return { tenants: synced, created, errors };
+    // Task 35: read the new tenders' bidding documents in the background (tracked ones first).
+    this.reader.kick();
+    return { tenants: synced, created, errors, autoRead: this.reader.enabled() ? 'started' : 'off' };
   }
 }

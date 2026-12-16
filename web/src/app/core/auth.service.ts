@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { API_URL, HOME_URL } from './config';
+import { cacheClear } from './local-cache';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -47,6 +48,8 @@ export class AuthService {
     this.http.post(`${API_URL}/auth/logout`, {}).subscribe({ next: () => {}, error: () => {} });
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    cacheClear(); // Task 35: the saved tender list never outlives the sign-in
+    try { for (let n = localStorage.length - 1; n >= 0; n--) { const k = localStorage.key(n); if (k?.startsWith('pn.access:')) localStorage.removeItem(k); } } catch { /* storage blocked */ }
     if (toHome && location.hostname.endsWith('procurenepal.com')) { location.href = HOME_URL; return; }
     this.router.navigate(['/login'], reason ? { queryParams: { reason } } : {});
   }

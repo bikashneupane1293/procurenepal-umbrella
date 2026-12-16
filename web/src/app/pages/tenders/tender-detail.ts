@@ -76,6 +76,20 @@ interface JvRow { companyId: string; share: number | null; }
         </div>
       }
 
+      <!-- Task 35: automatic reading of the bidding document, server side -->
+      @if (autoRead(); as ar) {
+        @if (ar.status === 'reading' || ar.status === 'waiting') {
+          <div class="msg info no-print">📄 Reading this tender's bidding document from e-GP automatically… the requirements and the estimated amount will appear here by themselves in a minute or two.</div>
+        } @else if (ar.status === 'scanned') {
+          <div class="msg info no-print">📄 The bidding document on e-GP is a scanned image ({{ ar.pages }} pages) — it can't be read automatically. Use the Bid Document Reader below with the PDF, or type the amounts in.</div>
+        } @else if (ar.status === 'nodoc') {
+          <div class="msg info no-print">📄 e-GP has no bidding document for this tender yet. It will be read automatically once one is published.</div>
+        } @else if (ar.status === 'failed') {
+          <div class="msg error no-print">📄 The bidding document couldn't be read automatically: {{ ar.error }}. <a class="link" (click)="watchAutoReadAgain()">Try again</a></div>
+        }
+      }
+      @if (fromCache()) { <div class="help no-print">Showing the saved copy — updating from the server…</div> }
+
       <!-- Task 34 (Dec 16): ESTIMATED / ASSUMED amount with its working, one row per PPMO rule. -->
       @if (t.boqAmount == null && t.estimate; as e) {
         <div class="panel no-print est-panel">
@@ -781,6 +795,7 @@ export class TenderDetailPage {
 
   // e-GP's raw envelope codes are SINGLE / TWO_ENVELOPE (confirmed live Nov 27) — match "two" as
   // well as "double" so a two-envelope tender is never mislabelled as Single.
+  watchAutoReadAgain() { const t = this.tender(); if (t) this.watchAutoRead({ ...t, reqCount: 0 }); }
   // Task 34: estimate panel formatting
   estLakh = lakh;
   estConf = confidenceLabel;
@@ -831,10 +846,15 @@ export class TenderDetailPage {
     this.loadElapsedSec.set(0);
     if (this.loadTimer) clearInterval(this.loadTimer);
     this.loadTimer = setInterval(() => this.loadElapsedSec.update((s) => s + 1), 1000);
+    // Task 35: show the row from the saved tender list straight away (no "Loading tender…" wait);
+    // the full record replaces it as soon as the server answers.
+    if (!this.tender()) this.data.cachedTender(this.id).then((c) => { if (c && !this.tender()) { this.tender.set(c); this.fromCache.set(true); } });
     this.data.getTender(this.id).subscribe({
       next: (t) => {
         if (this.loadTimer) { clearInterval(this.loadTimer); this.loadTimer = null; }
         this.tender.set(t);
+        this.fromCache.set(false);
+        this.watchAutoRead(t);
         // Show a checklist saved on an earlier visit (or just after import) without re-reading the PDF.
         if (t.readinessChecklist?.items?.length && !this.checklist()) {
           this.checklist.set(t.readinessChecklist.items);
@@ -852,6 +872,34 @@ export class TenderDetailPage {
   }
 
   retryLoad() { this.loadTender(); }
+
+  // Task 35: an e-GP tender with nothing read yet asks the server to read its bidding document now,
+  // then checks back every 15 s (up to ~5 min) and reloads the tender once the read is done.
+  fromCache = signal(false);
+  autoRead = signal<{ status: string; doc?: string | null; pages?: number | null; found?: number; error?: string | null } | null>(null);
+  private autoReadTimer: any = null;
+  private autoReadTries = 0;
+  private watchAutoRead(t: any) {
+    if (this.autoReadTimer) { clearTimeout(this.autoReadTimer); this.autoReadTimer = null; }
+    if (!t?.egpId || (t.reqCount ?? 0) > 0) { this.autoRead.set(null); return; }
+    this.autoReadTries = 0;
+    this.data.egpReadNow(t.id).subscribe({ next: (s) => { this.autoRead.set(s); this.pollAutoRead(); }, error: () => this.autoRead.set(null) });
+  }
+  private pollAutoRead() {
+    const s = this.autoRead()?.status;
+    if (!s || s === 'ok' || s === 'scanned' || s === 'nodoc' || s === 'not-egp' || this.autoReadTries > 20) return;
+    this.autoReadTimer = setTimeout(() => {
+      this.autoReadTries++;
+      this.data.egpReadStatus(this.id).subscribe({
+        next: (r) => {
+          this.autoRead.set(r.status === 'waiting' ? { ...r, status: 'reading' } : r);
+          if (r.status === 'ok') this.loadTender();
+          else this.pollAutoRead();
+        },
+        error: () => this.pollAutoRead(),
+      });
+    }, 15_000);
+  }
 
   constructor() {
     this.loadTender();

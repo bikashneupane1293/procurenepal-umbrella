@@ -35,13 +35,34 @@ export class AccessService {
   load(force = false): Promise<AccessInfo> {
     if (this.info() && !force) return Promise.resolve(this.info()!);
     if (this.loading && !force) return this.loading;
-    this.loading = firstValueFrom(this.http.get<AccessInfo>(`${API_URL}/access/me`))
-      .catch(() => ({
+    const fetching = firstValueFrom(this.http.get<AccessInfo>(`${API_URL}/access/me`))
+      .then((i) => { this.remember(i); return i; })
+      .catch(() => this.saved() ?? ({
         // older backend or network problem: show everything, the server still checks each request
         role: '', canManage: false, modules: MENU.map((m) => m.key), workspaceModules: {},
-      }))
+      } as AccessInfo))
       .then((i) => { this.info.set(i); this.loading = null; return i; });
+    // Task 35: while the free-tier server wakes up, don't hold every page on this request — use
+    // this user's last-known access (menus only; the server still checks each request) and let
+    // the fresh answer replace it in the background.
+    const saved = !force ? this.saved() : null;
+    if (saved) { this.info.set(saved); this.loading = null; fetching.catch(() => null); return Promise.resolve(saved); }
+    this.loading = fetching;
     return this.loading;
+  }
+  private savedKey() {
+    try { const u = JSON.parse(localStorage.getItem('user') || 'null'); return u ? `pn.access:${u.tenantId ?? ''}:${u.id ?? u.userId ?? ''}` : null; } catch { return null; }
+  }
+  private saved(): AccessInfo | null {
+    try { const k = this.savedKey(); return k ? JSON.parse(localStorage.getItem(k) || 'null') : null; } catch { return null; }
+  }
+  private remember(i: AccessInfo) {
+    try {
+      const k = this.savedKey();
+      if (!k) return;
+      for (let n = localStorage.length - 1; n >= 0; n--) { const key = localStorage.key(n); if (key?.startsWith('pn.access:') && key !== k) localStorage.removeItem(key); }
+      localStorage.setItem(k, JSON.stringify(i));
+    } catch { /* storage blocked */ }
   }
 
   can(moduleKey: string): boolean {

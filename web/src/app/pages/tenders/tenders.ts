@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -215,11 +215,17 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
       </div>
     }
 
-    @if (loading()) {
+    @if (loading() && !tenders().length) {
       <div class="msg info">Loading tenders… (the first load can take up to a minute while the server wakes up)</div>
-    } @else if (loadError()) {
+    } @else if (loadError() && !tenders().length) {
       <div class="msg error">{{ loadError() }} <a class="link" (click)="load()">Try again</a></div>
     } @else {
+      <!-- Task 35: the saved copy shows at once; a small line says when it is being refreshed. -->
+      <div class="sync-line">
+        @if (syncing()) { <span class="spin">↻</span> Updating from the server… }
+        @else if (loadError()) { <span class="warn">⚠ Showing the copy saved {{ savedAgo() }} — the server didn't answer ({{ loadError() }}). Retrying automatically.</span> <a class="link" (click)="load()">Retry now</a> }
+        @else if (lastSync()) { ✓ Up to date · {{ savedAgo() }} · refreshes automatically <a class="link" (click)="load()">Refresh</a> }
+      </div>
       <!-- Nov 27 redesign: "To Participate" (your own working pipeline) and "eGP Tenders" (the
            auto-synced government feed) as the two main sections, with Participated Tenders split
            out below once you've committed to one, and anything else (submitted/won/lost/etc.)
@@ -258,6 +264,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
             <button class="chip warn" (click)="quickEgp('soon')">Closing in 7 days <b>{{ egpStats().soon }}</b></button>
             <button class="chip" (click)="quickEgp('fresh')">New in 24 h <b>{{ egpStats().fresh }}</b></button>
             <button class="chip" (click)="quickEgp('estimated')">With estimate <b>{{ egpStats().estimated }}</b></button>
+            <span class="chip static" title="Bidding documents of open e-GP tenders already read automatically">📄 Documents read <b>{{ egpStats().read }}</b> / {{ egpStats().open }}</span>
           </div>
           <div class="chips">
             @for (c of egpStats().byCategory; track c.name) {
@@ -397,7 +404,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
                       · <span class="assumed-tag">ESTIMATED / ASSUMED</span>
                       · <span class="conf" [class.high]="e.confidence === 'high'" [class.low]="e.confidence === 'low'" [title]="e.note">{{ confLabel(e.confidence) }}</span>
                     } @else {
-                      <span class="help">Estimate: not yet read — open the tender and read its bidding document</span>
+                      <span class="help">Estimate: bidding document not read yet — it is read automatically (tracked tenders first)</span>
                     }
                     @if (completion(t); as c) { · Completion: {{ c }} }
                   </div>
@@ -515,6 +522,12 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
     }
   `,
   styles: [UI_STYLES, `
+    /* Task 35 — sync line */
+    .sync-line { font-size: 12px; color: #6b7280; margin: -6px 0 12px; min-height: 16px; }
+    .sync-line .spin { display: inline-block; animation: pnspin 1s linear infinite; }
+    .sync-line .warn { color: #9a6400; }
+    @keyframes pnspin { to { transform: rotate(360deg); } }
+    .chip.static { cursor: default; background: #f3f6f9; }
     /* Task 34 (Dec 16) — summary strip, hybrid eGP section */
     .summary-strip { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.4fr) minmax(260px, 1.4fr); gap: 14px; margin-bottom: 20px; }
     .sum-card { background: #fff; border: 1px solid #e1e3e6; border-radius: 12px; padding: 14px 16px; }
@@ -701,6 +714,7 @@ export class TendersPage {
       soon: open.filter((t) => this.isSoon(t, now)).length,
       fresh: open.filter((t) => this.isFresh(t, now)).length,
       estimated: open.filter((t) => this.estAmount(t) != null).length,
+      read: open.filter((t) => (t.reqCount ?? 0) > 0).length,
       byCategory: [...cat.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
     };
   });
@@ -796,7 +810,15 @@ export class TendersPage {
   egpPage = computed(() => this.egpFiltered().slice(0, this.egpLimit()));
 
   trackTender(t: any) {
-    this.data.updateTender(t.id, { tracking: true }).subscribe({ next: () => this.load(), error: (e) => this.loadError.set(errorText(e)) });
+    this.data.updateTender(t.id, { tracking: true }).subscribe({
+      next: () => {
+        // Task 35: read its bidding document now (server side, ahead of the queue)
+        if (t.egpId && !(t.reqCount > 0)) this.data.egpReadNow(t.id).subscribe({ next: () => {}, error: () => {} });
+        this.okMsg.set(`✅ ${t.ifbNumber} moved to "To Participate".` + (t.egpId && !(t.reqCount > 0) ? ' Its bidding document is being read now — the estimate appears in a minute or two.' : ''));
+        this.load();
+      },
+      error: (e) => this.loadError.set(errorText(e)),
+    });
   }
 
   markParticipated(t: any) {
@@ -810,6 +832,28 @@ export class TendersPage {
   envelopeLabel(e: string) { return /double|two/i.test(e ?? '') ? 'Double' : /single/i.test(e ?? '') ? 'Single' : e ? e : '—'; }
   loading = signal(true);
   loadError = signal('');
+  // Task 35: background refresh — every 5 minutes while the page is open and visible, when you
+  // come back to the tab after 2+ minutes, and every 30 s while the server isn't answering.
+  syncing = signal(false);
+  lastSync = signal<number | null>(null);
+  private clock = signal(Date.now());
+  savedAgo = computed(() => {
+    const at = this.lastSync() ?? this.data.tendersLoadedAt();
+    if (!at) return '';
+    const m = Math.round((this.clock() - at) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+  });
+  private destroyRef = inject(DestroyRef);
+  private autoTimer = setInterval(() => {
+    this.clock.set(Date.now());
+    if (document.visibilityState !== 'visible' || this.syncing()) return;
+    const last = this.lastSync() ?? 0;
+    const every = this.loadError() ? 30_000 : 5 * 60_000;
+    if (Date.now() - last > every) this.load();
+  }, 15_000);
+  private onVisible = () => {
+    if (document.visibilityState === 'visible' && !this.syncing() && Date.now() - (this.lastSync() ?? 0) > 2 * 60_000) this.load();
+  };
   okMsg = signal('');
   showForm = signal(false);
   showAdvanced = signal(false);
@@ -834,6 +878,8 @@ export class TendersPage {
 
   constructor() {
     this.load();
+    document.addEventListener('visibilitychange', this.onVisible);
+    this.destroyRef.onDestroy(() => { clearInterval(this.autoTimer); document.removeEventListener('visibilitychange', this.onVisible); });
   }
 
   emptyForm() {
@@ -923,8 +969,9 @@ export class TendersPage {
 
   load() {
     this.loading.set(true);
-    this.loadError.set('');
+    this.syncing.set(true);
     this.data.getTenders().subscribe({
+      complete: () => { this.syncing.set(false); this.loadError.set(''); this.lastSync.set(Date.now()); },
       next: (list) => {
         this.tenders.set(list);
         this.loading.set(false);
@@ -935,7 +982,7 @@ export class TendersPage {
           this.router.navigate([], { queryParams: {} });
         }
       },
-      error: (err) => { this.loadError.set(errorText(err)); this.loading.set(false); },
+      error: (err) => { this.loadError.set(errorText(err)); this.loading.set(false); this.syncing.set(false); },
     });
   }
 
