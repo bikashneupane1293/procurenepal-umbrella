@@ -21,6 +21,7 @@ import { PdfViewer } from '../../shared/pdf-viewer';
 // Task 18: documents kept with the tender (file storage) + e-GP refresh
 import { TenderDocuments, OpenedDocument } from '../../shared/tender-documents';
 import { fetchAsFile } from '../../core/tender-files';
+import { confidenceLabel, lakh } from '../../core/tender-estimate';
 
 const loadReport = () => import('../../core/report');
 
@@ -72,6 +73,31 @@ interface JvRow { companyId: string; share: number | null; }
             @if (t.bidCurrency) { <div><span>Bid currency</span><strong>{{ t.bidCurrency }}</strong></div> }
             @if (t.projectLocation) { <div><span>Project location</span><strong>{{ t.projectLocation }}</strong></div> }
           </div>
+        </div>
+      }
+
+      <!-- Task 34 (Dec 16): ESTIMATED / ASSUMED amount with its working, one row per PPMO rule. -->
+      @if (t.boqAmount == null && t.estimate; as e) {
+        <div class="panel no-print est-panel">
+          <h2>Estimated amount (excluding VAT) <span class="est-tag">ESTIMATED / ASSUMED</span></h2>
+          <div class="est-big">NRs {{ estLakh(e.amountExclVatNPR) }} <span class="est-conf" [class.high]="e.confidence === 'high'" [class.low]="e.confidence === 'low'">{{ estConf(e.confidence) }}</span></div>
+          <p class="help">Likely range NRs {{ estLakh(e.lowNPR) }} – {{ estLakh(e.highNPR) }}. {{ e.note }} Worked back from the amounts this bidding document states, using the PPMO Standard Bidding Document guidance notes — not the procuring entity's own estimate.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>From</th><th class="num">Stated (NRs)</th><th class="num">Implied estimate (NRs)</th><th>PPMO rule</th></tr></thead>
+              <tbody>
+                @for (s of e.signals; track s.source) {
+                  <tr [class.set-aside]="!s.used">
+                    <td>{{ s.label }}@if (!s.used) { <div class="help">set aside — out of line with the others</div> }</td>
+                    <td class="num">{{ estLakh(s.statedNPR) }}</td>
+                    <td class="num">{{ estLakh(s.impliedNPR) }}</td>
+                    <td class="help">{{ s.rule }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (t.reqToCheck) { <p class="help">⚠️ {{ t.reqToCheck }} requirement{{ t.reqToCheck === 1 ? '' : 's' }} read from the document still need checking — confirm them below and the estimate follows.</p> }
         </div>
       }
 
@@ -440,6 +466,14 @@ interface JvRow { companyId: string; share: number | null; }
     }
   `,
   styles: [UI_STYLES, `
+    /* Task 34 — estimated amount panel */
+    .est-panel h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .est-tag { font-size: 11px; font-weight: 700; color: #b45309; background: #fff4e0; border: 1px solid #f0d9a6; border-radius: 4px; padding: 2px 6px; }
+    .est-big { font-size: 26px; font-weight: 700; color: #b45309; }
+    .est-conf { font-size: 13px; font-weight: 700; color: #b45309; margin-left: 8px; }
+    .est-conf.high { color: #1c7a34; }
+    .est-conf.low { color: #6b7280; }
+    tr.set-aside td { opacity: .55; }
     input.lbl { width: 100%; margin-top: 4px; font-size: 13px; padding: 4px 6px; }
     td.src { font-size: 12px; max-width: 360px; }
     .conf { font-weight: 800; font-size: 12px; padding: 2px 6px; border-radius: 8px; }
@@ -747,6 +781,9 @@ export class TenderDetailPage {
 
   // e-GP's raw envelope codes are SINGLE / TWO_ENVELOPE (confirmed live Nov 27) — match "two" as
   // well as "double" so a two-envelope tender is never mislabelled as Single.
+  // Task 34: estimate panel formatting
+  estLakh = lakh;
+  estConf = confidenceLabel;
   envelopeLabel(e: string) { return /double|two/i.test(e ?? '') ? 'Double envelope' : /single/i.test(e ?? '') ? 'Single envelope' : e ? `${e} envelope` : ''; }
 
   toggleChecklistFound(c: ChecklistItem, found: boolean) {

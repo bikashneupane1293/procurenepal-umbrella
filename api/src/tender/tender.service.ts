@@ -10,6 +10,7 @@ import { CreateTenderDto } from './dto/create-tender.dto';
 import { UpdateTenderDto } from './dto/update-tender.dto';
 import { JvPartnerDto } from '../qualification/dto/evaluate-qualification.dto';
 import { SingleResult, evaluateSingle } from '../qualification/engine/qualification-engine';
+import { ESTIMATE_KINDS, estimateForTender } from './tender-estimate';
 
 // Roles allowed to delete tenders
 const CAN_DELETE_TENDER = ['OWNER', 'SUPER_ADMIN', 'DIRECTOR'];
@@ -74,10 +75,42 @@ export class TenderService {
   }
 
   async findAll(tenantId: string) {
-    return this.prisma.tender.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: 'desc' },
+    // Task 34: every tender also carries its ESTIMATED / ASSUMED cost (worked back from the
+    // qualification amounts the Reader saved, see tender-estimate.ts) and how many of those
+    // requirement rows still need a person to check them. One extra query for the whole tenant.
+    const [tenders, reqs] = await Promise.all([
+      this.prisma.tender.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.tenderRequirement.findMany({
+        where: { tenantId },
+        select: { tenderId: true, kind: true, data: true, needsVerification: true },
+      }),
+    ]);
+    const byTender = new Map<string, { kind: string; data: any; needsVerification: boolean }[]>();
+    for (const r of reqs) {
+      const list = byTender.get(r.tenderId);
+      if (list) list.push(r);
+      else byTender.set(r.tenderId, [r]);
+    }
+    return tenders.map((t) => this.withEstimate(t, byTender.get(t.id) ?? []));
+  }
+
+  /** GET /tenders/:id — the tender plus its estimate breakdown (Task 34). */
+  async findOneDetailed(tenantId: string, id: string) {
+    const tender = await this.findOne(tenantId, id);
+    const rows = await this.prisma.tenderRequirement.findMany({
+      where: { tenantId, tenderId: id, kind: { in: [...ESTIMATE_KINDS, 'KEY_ACTIVITY', 'GENERAL_EXPERIENCE', 'FINANCIAL_RESOURCES', 'PERSONNEL', 'EQUIPMENT', 'BID_VALIDITY', 'PRICE_ADJUSTMENT', 'BID_DOC_FEE'] } },
+      select: { kind: true, data: true, needsVerification: true },
     });
+    return this.withEstimate(tender, rows);
+  }
+
+  private withEstimate(t: any, rows: { kind: string; data: any; needsVerification: boolean }[]) {
+    return {
+      ...t,
+      estimate: estimateForTender(t, rows),
+      reqCount: rows.length,
+      reqToCheck: rows.filter((r) => r.needsVerification).length,
+    };
   }
 
   async findOne(tenantId: string, id: string) {

@@ -1,54 +1,65 @@
-// Task 33: approximates a tender's estimated contract value (excluding VAT) from fields the
-// Bid Document Reader has already confirmed on the Tender row — Bid Security amount and the Bid
-// Validity period. Never invents a number: returns null unless a real, grounded signal exists.
-// Every result is labelled "ESTIMATED / ASSUMED" in the UI and must never be treated as the
-// real engineer's estimate — it's a same-order-of-magnitude approximation for triage only.
-//
-// Source for the ratio (verified against real public Standard Bidding Documents and PPMO's own
-// template text, Dec 2026 — see claude/PROGRESS.md Task 33 for the citations):
-//   - Every NCB "Procurement of Works" SBD's Instructions to Bidders (ITB 19) sets the Bid
-//     Security at "2 to 3% of estimated amount" — a Public Procurement Regulation, 2064
-//     requirement, not a discretionary SBD choice. We use the midpoint, 2.5%, since the IFB
-//     notice itself rarely states the exact percentage the procuring entity actually used.
-//   - The estimated amount an IFB states is conventionally VAT-inclusive (every real IFB sample
-//     checked states "the estimated amount ... including VAT"), so the Bid-Security-derived
-//     figure is first treated as VAT-inclusive, then divided by 1.13 (13% VAT) to show the
-//     excluding-VAT figure, matching how procuring entities themselves present it.
-//   - Nepal's standard bid-validity rule ties directly to the same 100-million threshold:
-//     90 days for an estimated cost up to NRs 100 million, 120 days beyond it. Bid Validity is
-//     used only as a cross-check to raise or lower confidence, never as its own value source.
-const BID_SECURITY_PCT = 0.025; // midpoint of the SBD's "2 to 3% of estimated amount" clause
-const VAT_RATE = 0.13;
-const VALIDITY_THRESHOLD_NPR = 100_000_000; // NRs 100 million — the 90-day / 120-day boundary
+// Display helpers for the ESTIMATED / ASSUMED tender cost (Task 34). The estimate itself is now
+// worked out on the API (api/src/tender/tender-estimate.ts) from every qualification amount the
+// Reader saved — Bid Security, Bid Capacity, Similar contract and AACT — using the PPMO SBD
+// guidance-note ratios, and arrives on each tender as `t.estimate`. This file only formats it.
+// © Cuidado Technology Pvt. Ltd.
 
-export type EstimateConfidence = 'high' | 'medium';
+export type EstimateConfidence = 'high' | 'medium' | 'low';
+
+export interface EstimateSignal {
+  source: 'BID_SECURITY' | 'BID_CAPACITY' | 'SIMILAR_CONTRACT' | 'TURNOVER';
+  label: string;
+  statedNPR: number;
+  impliedNPR: number;
+  lowNPR: number;
+  highNPR: number;
+  rule: string;
+  used: boolean;
+}
 
 export interface TenderEstimate {
   amountExclVatNPR: number;
+  lowNPR: number;
+  highNPR: number;
   confidence: EstimateConfidence;
+  completionMonths: number | null;
+  signals: EstimateSignal[];
   note: string;
 }
 
-/** `t` is a Tender row (or any object carrying these two fields) as returned by GET /tenders. */
-export function estimateTenderCost(t: { bidSecurityAmount?: number | string | null; bidValidityDays?: number | null }): TenderEstimate | null {
-  const bidSecurity = t.bidSecurityAmount != null ? Number(t.bidSecurityAmount) : null;
-  if (bidSecurity == null || !isFinite(bidSecurity) || bidSecurity <= 0) return null;
+export function confidenceLabel(c: EstimateConfidence | null | undefined): string {
+  return c === 'high' ? 'High confidence' : c === 'medium' ? 'Medium confidence' : c === 'low' ? 'Low confidence' : '';
+}
 
-  const inclVat = bidSecurity / BID_SECURITY_PCT;
-  const amountExclVatNPR = Math.round(inclVat / (1 + VAT_RATE));
+/** Nepali lakh grouping: 60,00,00,000 */
+export function lakh(n: number | string | null | undefined): string {
+  if (n == null || n === '') return '—';
+  const v = Number(n);
+  return Number.isFinite(v) ? Math.round(v).toLocaleString('en-IN') : '—';
+}
 
-  const validity = t.bidValidityDays ?? null;
-  let confidence: EstimateConfidence = 'medium';
-  let note = `From Bid Security (${BID_SECURITY_PCT * 100}% of estimated amount, SBD ITB 19) ÷ VAT.`;
-  if (validity === 90 || validity === 120) {
-    const impliedOver100M = inclVat > VALIDITY_THRESHOLD_NPR;
-    const consistent = (validity === 120) === impliedOver100M;
-    if (consistent) {
-      confidence = 'high';
-      note += ` Confirmed by the ${validity}-day bid validity (90 d ↔ ≤ NRs 10 crore, 120 d ↔ above).`;
-    } else {
-      note += ` Note: the ${validity}-day bid validity suggests the opposite side of the NRs 10 crore threshold — treat this figure cautiously.`;
-    }
-  }
-  return { amountExclVatNPR, confidence, note };
+/** "11 days" / "+ 20 h" style countdown to a deadline (real elapsed time, so time zones don't matter). */
+export function countdown(iso: string | null | undefined, now = Date.now()): { main: string; sub: string; closed: boolean; urgent: boolean } {
+  if (!iso) return { main: '—', sub: '', closed: false, urgent: false };
+  const diff = new Date(iso).getTime() - now;
+  if (!Number.isFinite(diff)) return { main: '—', sub: '', closed: false, urgent: false };
+  if (diff <= 0) return { main: 'Closed', sub: '', closed: true, urgent: false };
+  const days = Math.floor(diff / 86_400_000);
+  const hours = Math.floor((diff % 86_400_000) / 3_600_000);
+  if (days === 0) return { main: `${hours} h`, sub: 'closes today', closed: false, urgent: true };
+  return { main: `${days} ${days === 1 ? 'day' : 'days'}`, sub: `+ ${hours} h`, closed: false, urgent: days < 3 };
+}
+
+/** Deadline time of day in Nepal Time (fixed UTC+05:45, no DST). */
+export function nptTime(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(new Date(iso).getTime() + 345 * 60_000);
+  if (isNaN(d.getTime())) return '';
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} NPT`;
+}
+
+export function completionText(months: number | null | undefined): string {
+  const m = Number(months);
+  if (!Number.isFinite(m) || m <= 0) return '';
+  return `${Math.round(m)} month${Math.round(m) === 1 ? '' : 's'}`;
 }

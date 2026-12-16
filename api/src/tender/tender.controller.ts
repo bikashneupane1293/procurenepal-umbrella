@@ -34,7 +34,7 @@ export class TenderController {
 
   @Get(':id')
   findOne(@CurrentUser('tenantId') tenantId: string, @Param('id') id: string) {
-    return this.tenderService.findOne(tenantId, id);
+    return this.tenderService.findOneDetailed(tenantId, id);
   }
 
   @Patch(':id')

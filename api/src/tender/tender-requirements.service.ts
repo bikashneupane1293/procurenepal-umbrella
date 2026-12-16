@@ -8,6 +8,9 @@ import { PrismaService } from '../prisma/prisma.service';
 export const REQUIREMENT_KINDS = [
   'TURNOVER', 'SIMILAR_CONTRACT', 'KEY_ACTIVITY', 'GENERAL_EXPERIENCE', 'FINANCIAL_RESOURCES', 'BID_CAPACITY',
   'PERSONNEL', 'EQUIPMENT', 'COMPLETION_PERIOD', 'BID_SECURITY', 'BID_VALIDITY', 'PRICE_ADJUSTMENT',
+  // Task 32 added BID_DOC_FEE to the Reader but not here, so saving a document that states a
+  // bid document fee was refused with "unknown kind" — fixed Task 34.
+  'BID_DOC_FEE',
 ] as const;
 const MAX_ROWS = 200;
 

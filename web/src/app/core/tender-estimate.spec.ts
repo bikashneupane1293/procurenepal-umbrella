@@ -1,33 +1,32 @@
-import { describe, it, expect } from 'vitest';
-import { estimateTenderCost } from './tender-estimate';
+import { describe, expect, it } from 'vitest';
+import { completionText, confidenceLabel, countdown, lakh, nptTime } from './tender-estimate';
 
-// Task 33 (Dec 16): verifies the Bid-Security-derived estimate and its bid-validity confidence
-// cross-check. NOTE: as with pdf-requirements.spec.ts this round, `npx vitest run` itself fails on
-// this device from the pre-existing "Cannot find native binding ... @rolldown/binding-wasm32-wasi"
-// npm optional-dependency bug (unrelated to this code) — verified instead via a one-off `npx tsx`
-// smoke script against these exact cases, all five of which produced the expected output. See
-// claude/PROGRESS.md Task 33 for the smoke-test output and the formula's sourcing.
-describe('estimateTenderCost', () => {
-  it('returns null with no Bid Security on record', () => {
-    expect(estimateTenderCost({ bidSecurityAmount: null, bidValidityDays: 90 })).toBeNull();
+// Task 34: the estimate is computed on the API now (api/src/tender/tender-estimate.spec.ts covers
+// the PPMO ratios). These are the web display helpers only.
+describe('tender-estimate display helpers', () => {
+  it('formats amounts with lakh grouping', () => {
+    expect(lakh(600000000)).toBe('60,00,00,000');
+    expect(lakh(null)).toBe('—');
   });
 
-  it('computes a medium-confidence estimate from Bid Security alone', () => {
-    const est = estimateTenderCost({ bidSecurityAmount: 50000, bidValidityDays: null });
-    expect(est?.amountExclVatNPR).toBe(1769912);
-    expect(est?.confidence).toBe('medium');
+  it('labels confidence', () => {
+    expect(confidenceLabel('high')).toBe('High confidence');
+    expect(confidenceLabel('low')).toBe('Low confidence');
   });
 
-  it('raises confidence to high when the 90/120-day bid validity agrees with the threshold', () => {
-    const under = estimateTenderCost({ bidSecurityAmount: 50000, bidValidityDays: 90 }); // ≤ 10 crore
-    expect(under?.confidence).toBe('high');
-    const over = estimateTenderCost({ bidSecurityAmount: 5000000, bidValidityDays: 120 }); // > 10 crore
-    expect(over?.confidence).toBe('high');
+  it('counts down to a deadline', () => {
+    const now = Date.parse('2026-12-16T00:00:00Z');
+    expect(countdown('2026-12-27T20:00:00Z', now)).toMatchObject({ main: '11 days', sub: '+ 20 h', closed: false });
+    expect(countdown('2026-12-16T05:00:00Z', now)).toMatchObject({ main: '5 h', urgent: true });
+    expect(countdown('2026-12-15T00:00:00Z', now).closed).toBe(true);
   });
 
-  it('keeps medium confidence and flags a note when bid validity disagrees with the threshold', () => {
-    const est = estimateTenderCost({ bidSecurityAmount: 50000, bidValidityDays: 120 });
-    expect(est?.confidence).toBe('medium');
-    expect(est?.note).toContain('opposite side');
+  it('shows Nepal Time (UTC+05:45)', () => {
+    expect(nptTime('2026-12-31T06:15:00Z')).toBe('12:00 NPT');
+  });
+
+  it('writes the completion period', () => {
+    expect(completionText(30)).toBe('30 months');
+    expect(completionText(null)).toBe('');
   });
 });
