@@ -13,6 +13,7 @@ import { ENTITLE_PREFIX, GRANTABLE_MODULE_KEYS, MODULES, entitleFlagKeyOf } from
 import { CreateTenantDto, SetModulesDto, SetPlanDto } from './dto/admin.dto';
 
 const PLATFORM_ROLE = 'SUPER_ADMIN';
+const DELETED_KEY = 'tenant-deleted:'; // Task 36: recoverable workspace delete marker
 const ACTIVATION_DAYS = 7;
 
 @Injectable()
@@ -68,17 +69,26 @@ export class TenantsService {
     if (role !== PLATFORM_ROLE) throw new ForbiddenException('Platform administration is for Super Admin only');
   }
 
-  /** Every workspace on the platform, with its user count, owner and current plan. */
+  /** Every workspace on the platform, with its user count, owner and current plan.
+   *  Task 36: users / subscriptions / delete markers loaded in 3 queries instead of 2 per workspace. */
   async listTenants(role: string) {
     this.requirePlatform(role);
-    const tenants = await this.prisma.tenant.findMany({});
+    const [tenants, allUsers, allSubs, marks] = await Promise.all([
+      this.prisma.tenant.findMany({}),
+      this.prisma.user.findMany({ select: { tenantId: true, role: true, email: true } }),
+      this.prisma.subscription.findMany({}),
+      this.prisma.platformSetting.findMany({ where: { key: { startsWith: DELETED_KEY } } }),
+    ]);
+    const deleted = new Map(marks.map((m: any) => [m.key.slice(DELETED_KEY.length), m.value as any]));
     const out: any[] = [];
     for (const t of tenants) {
-      const users = await this.prisma.user.findMany({ where: { tenantId: t.id } });
-      const subs = (await this.prisma.subscription.findMany({ where: { tenantId: t.id } }))
+      const users = allUsers.filter((u: any) => u.tenantId === t.id);
+      const subs = allSubs.filter((s: any) => s.tenantId === t.id)
         .sort((a: any, b: any) => +new Date(b.createdAt) - +new Date(a.createdAt));
       out.push({
         ...t,
+        deletedAt: deleted.get(t.id)?.at ?? null,
+        deletedBy: deleted.get(t.id)?.by ?? null,
         planState: await this.access.planState(t.id),
         userCount: users.length,
         ownerEmail: users.find((u: any) => u.role === 'OWNER')?.email ?? null,
@@ -242,6 +252,41 @@ export class TenantsService {
       slug = `${base}-${n}`;
     }
     return slug;
+  }
+
+  /** Task 36: recoverable delete. Pauses the workspace and switches off its users' sign-in, remembering
+   *  exactly which users were active so Restore turns back on only those. No row is deleted. */
+  async softDeleteTenant(role: string, tenantId: string, by: any) {
+    this.requirePlatform(role);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) throw new NotFoundException('Workspace not found');
+    if (by?.tenantId === tenantId) throw new BadRequestException('You cannot delete the workspace you are signed in to.');
+    const demoId = ((await this.prisma.platformSetting.findUnique({ where: { key: 'demo' } })) as any)?.value?.tenantId ?? null;
+    if (demoId === tenantId) throw new BadRequestException('The public demo workspace cannot be deleted — it is reset automatically.');
+    const existing = await this.prisma.platformSetting.findUnique({ where: { key: DELETED_KEY + tenantId } });
+    if (existing) return { ok: true, alreadyDeleted: true };
+    const active = await this.prisma.user.findMany({ where: { tenantId, isActive: true }, select: { id: true } });
+    if (active.some((u: any) => u.id === by?.userId)) throw new BadRequestException('You cannot delete a workspace your own account belongs to.');
+    await this.prisma.$transaction([
+      this.prisma.platformSetting.create({ data: { key: DELETED_KEY + tenantId, value: { at: new Date().toISOString(), by: by?.email ?? null, name: tenant.name, wasActive: tenant.isActive, userIds: active.map((u: any) => u.id) } as any } }),
+      this.prisma.tenant.update({ where: { id: tenantId }, data: { isActive: false } }),
+      this.prisma.user.updateMany({ where: { id: { in: active.map((u: any) => u.id) } }, data: { isActive: false } }),
+    ]);
+    return { ok: true, usersSignedOut: active.length };
+  }
+
+  async restoreTenant(role: string, tenantId: string) {
+    this.requirePlatform(role);
+    const mark: any = await this.prisma.platformSetting.findUnique({ where: { key: DELETED_KEY + tenantId } });
+    if (!mark) throw new NotFoundException('This workspace is not in Deleted workspaces');
+    const v = mark.value ?? {};
+    const ids: string[] = Array.isArray(v.userIds) ? v.userIds : [];
+    await this.prisma.$transaction([
+      this.prisma.user.updateMany({ where: { id: { in: ids }, tenantId }, data: { isActive: true } }),
+      this.prisma.tenant.update({ where: { id: tenantId }, data: { isActive: v.wasActive !== false } }),
+      this.prisma.platformSetting.delete({ where: { key: DELETED_KEY + tenantId } }),
+    ]);
+    return { ok: true, usersRestored: ids.length };
   }
 
   async toggleTenantActive(role: string, tenantId: string, isActive: boolean) {

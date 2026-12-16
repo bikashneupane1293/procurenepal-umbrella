@@ -4,6 +4,9 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { gzipSync } from 'zlib';
 
+// Task 36: background jobs (e-GP sync, auto-read) log unexpected rejections instead of crashing
+process.on('unhandledRejection', (e: any) => console.error('Unhandled rejection:', e?.message ?? e));
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // large Excel imports (e.g. a BOQ of a few thousand lines) — default is 100 kB

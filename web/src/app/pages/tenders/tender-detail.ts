@@ -80,6 +80,8 @@ interface JvRow { companyId: string; share: number | null; }
       @if (autoRead(); as ar) {
         @if (ar.status === 'reading' || ar.status === 'waiting') {
           <div class="msg info no-print">📄 Reading this tender's bidding document from e-GP automatically… the requirements and the estimated amount will appear here by themselves in a minute or two.</div>
+        } @else if (ar.status === 'unavailable') {
+          <div class="msg info no-print">📄 e-GP (bolpatra.gov.np) isn't answering right now — usually its maintenance window. This tender's bidding document will be read automatically as soon as e-GP is back; nothing to do here.</div>
         } @else if (ar.status === 'scanned') {
           <div class="msg info no-print">📄 The bidding document on e-GP is a scanned image ({{ ar.pages }} pages) — it can't be read automatically. Use the Bid Document Reader below with the PDF, or type the amounts in.</div>
         } @else if (ar.status === 'nodoc') {
@@ -887,7 +889,7 @@ export class TenderDetailPage {
   }
   private pollAutoRead() {
     const s = this.autoRead()?.status;
-    if (!s || s === 'ok' || s === 'scanned' || s === 'nodoc' || s === 'not-egp' || this.autoReadTries > 20) return;
+    if (!s || s === 'ok' || s === 'scanned' || s === 'nodoc' || s === 'not-egp' || s === 'unavailable' || this.autoReadTries > 20) return;
     this.autoReadTimer = setTimeout(() => {
       this.autoReadTries++;
       this.data.egpReadStatus(this.id).subscribe({

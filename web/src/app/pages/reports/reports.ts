@@ -34,7 +34,7 @@ import { nptToday } from '../../core/nepal-time';
 
     @if (r(); as r) {
       <section class="cards">
-        <div class="card"><div class="label">Tenders</div><div class="value">{{ r.tenders.total }}</div><div class="hint">{{ r.tenders.byStatus['active'] ?? 0 }} active</div></div>
+        <div class="card"><div class="label">Your tenders</div><div class="value">{{ r.tenders.mine ?? r.tenders.total }}</div><div class="hint">{{ r.tenders.toParticipate ?? 0 }} to participate · {{ r.tenders.participated ?? 0 }} participated<br>({{ r.tenders.egpFeed ?? 0 }} open in the e-GP feed, not counted)</div></div>
         <div class="card"><div class="label">Bids submitted</div><div class="value">{{ r.bids.submitted }}</div><div class="hint">Rs {{ r.bids.submittedValue | number: '1.0-0' }}</div></div>
         <div class="card"><div class="label">Won</div><div class="value good">{{ r.bids.won }}</div><div class="hint">Rs {{ r.bids.wonValue | number: '1.0-0' }}</div></div>
         <div class="card"><div class="label">Win rate</div><div class="value">{{ r.bids.winRate === null ? '—' : r.bids.winRate + '%' }}</div><div class="hint">won ÷ (won + lost) · {{ r.bids.lost }} lost</div></div>
@@ -44,17 +44,19 @@ import { nptToday } from '../../core/nepal-time';
       <div class="cols">
         <section class="panel">
           <h2>Deadlines in the next {{ r.windowDays }} days</h2>
+          <div class="help">Only your tenders: To Participate and Participated ({{ r.tenders.upcoming.length }}).</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Tender</th><th>Deadline</th><th class="num">Days</th><th>Decision</th></tr></thead>
+            <thead><tr><th>Tender</th><th>Stage</th><th>Deadline</th><th class="num">Days</th><th>Decision</th></tr></thead>
             <tbody>
               @for (u of r.tenders.upcoming; track u.tenderId) {
                 <tr>
                   <td><a class="link" [routerLink]="['/tenders', u.tenderId]">{{ u.ifbNumber }}</a><div class="help">{{ u.projectTitle }}</div></td>
+                  <td>{{ u.stage }}</td>
                   <td>{{ both(u.deadlineDate) }}</td>
                   <td class="num"><span [class.warnt]="u.daysLeft <= 3">{{ u.daysLeft }}</span></td>
                   <td>@if (u.decision === 'NO RECORD') { <a class="link no-print" routerLink="/bids" [queryParams]="{ tender: u.tenderId }">Create bid record →</a><span class="print-only">No record</span> } @else { {{ u.decision }} }</td>
                 </tr>
-              } @empty { <tr><td colspan="4" class="empty">No deadlines in this period.</td></tr> }
+              } @empty { <tr><td colspan="5" class="empty">None of your tenders (To Participate / Participated) has a deadline in this period.</td></tr> }
             </tbody>
           </table></div>
           @if (r.tenders.noDecision.length) { <div class="msg info">{{ r.tenders.noDecision.length }} upcoming tender(s) have no bid / no-bid decision yet.</div> }
@@ -210,7 +212,7 @@ export class ReportsPage {
       { Item: 'Look-ahead (days)', Value: r.windowDays }, { Item: 'Generated', Value: r.generatedAt },
       ...Object.entries(r.bids.byStatus).map(([k, v]) => ({ Item: 'Bids — ' + (STATUS_LABEL[k] ?? k), Value: v })),
     ]);
-    add('Deadlines', r.tenders.upcoming.map((u: any) => ({ 'IFB No': u.ifbNumber, Project: u.projectTitle, 'Deadline (AD)': String(u.deadlineDate).slice(0, 10), 'Deadline (BS)': this.bs(u.deadlineDate), 'Days left': u.daysLeft, Decision: u.decision })));
+    add('Deadlines', r.tenders.upcoming.map((u: any) => ({ 'IFB No': u.ifbNumber, Project: u.projectTitle, Stage: u.stage, 'Deadline (AD)': String(u.deadlineDate).slice(0, 10), 'Deadline (BS)': this.bs(u.deadlineDate), 'Days left': u.daysLeft, Decision: u.decision })));
     add('Expiring', this.expiries().map((e) => ({ What: e.kind, Who: e.who, 'Expiry (AD)': String(e.expiry).slice(0, 10), 'Expiry (BS)': this.bs(e.expiry), 'Days left': e.daysLeft, 'Amount (NPR)': e.amount ?? '' })));
     add('By Company', r.perCompany.map((c: any) => ({ Company: c.company, Bids: c.bids, Submitted: c.submitted, Won: c.won, Lost: c.lost, 'Win rate %': c.winRate ?? '', 'Won value (NPR)': c.wonValue, 'Checked tenders': c.tendersChecked, Eligible: c.eligible, 'JV required': c.jvRequired, 'Not eligible': c.notEligible, 'Certificates to check': c.pendingDocumentChecks })));
     add('Months', r.months.map((m: any) => ({ Month: m.month, Submitted: m.submitted, Won: m.won })));

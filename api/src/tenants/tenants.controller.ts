@@ -53,6 +53,18 @@ export class TenantsController {
     return this.tenants.toggleTenantActive(user.role, id, dto.isActive);
   }
 
+  /** Task 36: delete a workspace — RECOVERABLE. Nothing is erased: the workspace is paused, its users
+   *  can't sign in, and it moves to "Deleted workspaces" in the Admin Panel where Restore undoes it. */
+  @Post('tenants/:id/delete')
+  softDelete(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.tenants.softDeleteTenant(user.role, id, user);
+  }
+
+  @Post('tenants/:id/restore')
+  restore(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.tenants.restoreTenant(user.role, id);
+  }
+
   @Get('stats')
   stats(@CurrentUser() user: any) {
     return this.tenants.stats(user.role);

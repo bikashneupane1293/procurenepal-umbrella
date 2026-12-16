@@ -31,14 +31,21 @@ export class BidReportService {
     // ---- tenders
     const tenderByStatus: Record<string, number> = {};
     for (const t of tenders) tenderByStatus[t.status] = (tenderByStatus[t.status] ?? 0) + 1;
-    const upcoming = tenders
-      .filter((t) => t.status === 'active' && (days(t.deadlineDate, now) ?? -1) >= 0 && within(t.deadlineDate))
+    // Task 36: only YOUR tenders — "To Participate" (picked up / tracked, still open) and "Participated" —
+    // not every tender the e-GP sync brought in.
+    const toParticipate = tenders.filter((t: any) => t.tracking && t.status === 'active');
+    const participated = tenders.filter((t: any) => t.status === 'participated');
+    const egpFeed = tenders.filter((t: any) => t.source === 'egp' && !t.tracking && t.status === 'active').length;
+    const upcoming = [...toParticipate, ...participated]
+      .filter((t) => (days(t.deadlineDate, now) ?? -1) >= 0 && within(t.deadlineDate))
       .map((t) => {
         const own = bids.filter((b) => b.tenderId === t.id);
         return {
           tenderId: t.id, ifbNumber: t.ifbNumber, projectTitle: t.projectTitle, deadlineDate: t.deadlineDate,
           daysLeft: days(t.deadlineDate, now),
           decision: own.length ? [...new Set(own.map((b) => b.decision))].join(', ') : 'NO RECORD',
+          stage: t.status === 'participated' ? 'Participated' : 'To Participate',
+          estimate: (t as any).estimateAmount ? Number((t as any).estimateAmount) : null,
         };
       })
       .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
@@ -111,7 +118,8 @@ export class BidReportService {
     return {
       generatedAt: now.toISOString(),
       windowDays,
-      tenders: { total: tenders.length, byStatus: tenderByStatus, upcoming, noDecision },
+      tenders: { total: tenders.length, byStatus: tenderByStatus, upcoming, noDecision,
+        mine: toParticipate.length + participated.length, toParticipate: toParticipate.length, participated: participated.length, egpFeed },
       bids: {
         total: bids.length, byStatus, byDecision,
         submitted: submitted.length, won: won.length, lost: lost.length,

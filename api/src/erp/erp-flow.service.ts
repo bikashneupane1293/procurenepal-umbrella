@@ -4,6 +4,8 @@ import { checkFills, consumptionUnit, isHours } from './fuel-check';
 import { ENTITIES, entityDef, MENUS, moduleOf } from './erp.registry';
 import { AccessService } from '../access/access.service';
 import { nptToday } from '../common/nepal-time';
+import { WpiService } from '../wpi/wpi.service';
+import { fyStart } from '../qualification/engine/fiscal-year';
 
 type Row = Record<string, any>;
 export interface Table { title: string; columns: { k: string; label: string; num?: boolean }[]; rows: Row[]; note?: string }
@@ -17,7 +19,17 @@ const money = (v: number) => 'Rs ' + Math.round(v).toLocaleString('en-IN');
 /** The automatic steps between documents ("actions") and the calculated pages ("reports"). */
 @Injectable()
 export class ErpFlowService {
-  constructor(private erp: ErpService, private access: AccessService) {}
+  constructor(private erp: ErpService, private access: AccessService, private wpi: WpiService) {}
+
+  /** Task 36: same WPI multiplier the qualification engine uses (qualification.service.ts) — a fiscal
+   *  year's amount × this = today's prices. Newer years than the table → 1; unknown → null. */
+  private wpiFactor(fy: string | null | undefined): number | null {
+    if (!fy) return null;
+    const hist = this.wpi.getWpiForYear(fy), cur = this.wpi.getCurrentWpi();
+    if (hist > 0 && cur > 0) return cur / hist;
+    const s = fyStart(fy);
+    return s !== null && s >= 2081 ? 1 : null;
+  }
   private get db() { return this.erp.prisma; }
 
   private async rec(user: ErpUser, entity: string, id: string) {
@@ -341,14 +353,16 @@ export class ErpFlowService {
     const certificates = await this.db.certificate.findMany({ where: { tenantId: t, companyId }, orderBy: { fiscalYear: 'desc' } });
     const assetValue = assets.reduce((s: number, a: any) => s + num(a.data.currentValue ?? a.data.cost), 0);
     const avgTurnover = turnovers.length ? r2(turnovers.reduce((s, x) => s + num(x.amount), 0) / turnovers.length) : 0;
-    const certValue = (x: any) => num(x.finalAmount ?? x.contractAmount) * (num(x.jvShare) / 100);
+    const certFull = (x: any) => num(x.finalAmount ?? x.contractAmount); // Task 36: full certificate amount
+    const adj = (amount: number, fy: string) => { const f = this.wpiFactor(fy); return f === null ? null : r2(amount * f); };
+    const avgTurnoverWpi = turnovers.length ? r2(turnovers.reduce((s, x) => s + (adj(num(x.amount), x.fiscalYear) ?? num(x.amount)), 0) / turnovers.length) : 0;
     const openCases = cases.filter((x: any) => x.status === 'ONGOING');
     return { title: `Bidder profile — ${company.name}`,
       cards: [
         { label: 'Employees', value: employees.filter((e: any) => e.status !== 'LEFT').length, hint: `${employees.length} on record` },
         { label: 'Vehicles / equipment', value: vehicles.filter((v: any) => v.status !== 'SOLD').length },
         { label: 'Fixed assets (current value)', value: money(assetValue) },
-        { label: 'Average annual turnover', value: money(avgTurnover), hint: `${turnovers.length} year(s) on record` },
+        { label: 'Average annual turnover', value: money(avgTurnover), hint: `${turnovers.length} year(s) on record · WPI-adjusted ${money(avgTurnoverWpi)}` },
         { label: 'Experience certificates', value: certificates.length, hint: `${certificates.filter((x: any) => x.verificationStatus !== 'verified').length} not document-checked` },
         { label: 'Open litigation', value: openCases.length, tone: openCases.length ? 'warn' : '' },
       ],
@@ -359,12 +373,12 @@ export class ErpFlowService {
           rows: vehicles.filter((v: any) => v.status !== 'SOLD').map((v: any) => ({ name: v.data.name, type: v.data.type ?? '', ownership: v.data.ownership ?? '', regNo: v.data.regNo ?? '' })) },
         { title: 'Fixed assets', columns: [c('name', 'Asset'), c('assetType', 'Type'), c('currentValue', 'Current value (NPR)', true)],
           rows: assets.map((a: any) => ({ name: a.data.name, assetType: a.data.assetType ?? '', currentValue: num(a.data.currentValue ?? a.data.cost) })) },
-        { title: 'Audited annual turnover', columns: [c('fiscalYear', 'Fiscal year'), c('amount', 'Turnover (NPR)', true), c('source', 'Source')],
-          rows: turnovers.map((x: any) => ({ fiscalYear: x.fiscalYear, amount: num(x.amount), source: x.source ?? '' })),
+        { title: 'Audited annual turnover', columns: [c('fiscalYear', 'Fiscal year'), c('amount', 'Turnover (NPR)', true), c('wpiFactor', 'WPI factor', true), c('wpiAmount', 'WPI-adjusted value (NPR)', true), c('source', 'Source')],
+          rows: turnovers.map((x: any) => { const f = this.wpiFactor(x.fiscalYear); return { fiscalYear: x.fiscalYear, amount: num(x.amount), wpiFactor: f === null ? '—' : Math.round(f * 1000) / 1000, wpiAmount: adj(num(x.amount), x.fiscalYear) ?? '—', source: x.source ?? '' }; }),
           note: turnovers.length ? undefined : 'No audited turnover entered yet — add it on the Companies page ("Turnover" button) so the qualification engine does not have to estimate from certificates.' },
-        { title: 'Experience certificates', columns: [c('certificateId', 'Certificate'), c('projectName', 'Project'), c('projectType', 'Type'), c('fiscalYear', 'FY'), c('jvShare', 'JV share', true), c('value', 'Counted value (NPR)', true), c('completionStatus', 'Status'), c('verificationStatus', 'Doc. check')],
-          rows: certificates.map((x: any) => ({ certificateId: x.certificateId, projectName: x.projectName, projectType: x.projectType, fiscalYear: x.fiscalYear, jvShare: num(x.jvShare), value: r2(certValue(x)), completionStatus: x.completionStatus, verificationStatus: x.verificationStatus, _tone: x.verificationStatus !== 'verified' ? 'warn' : '' })),
-          note: 'Counted value = final amount (or contract amount if not completed) × JV share — before any WPI adjustment. See Qualification Check for the WPI-adjusted figures.' },
+        { title: 'Experience certificates', columns: [c('certificateId', 'Certificate'), c('projectName', 'Project'), c('projectType', 'Type'), c('fiscalYear', 'FY'), c('jvShare', 'JV share', true), c('value', 'Certificate amount (NPR)', true), c('wpiAmount', 'WPI-adjusted value (NPR)', true), c('completionStatus', 'Status'), c('verificationStatus', 'Doc. check')],
+          rows: certificates.map((x: any) => ({ certificateId: x.certificateId, projectName: x.projectName, projectType: x.projectType, fiscalYear: x.fiscalYear, jvShare: num(x.jvShare), value: r2(certFull(x)), wpiAmount: adj(certFull(x), x.fiscalYear) ?? '—', completionStatus: x.completionStatus, verificationStatus: x.verificationStatus, _tone: x.verificationStatus !== 'verified' ? 'warn' : '' })),
+          note: 'Certificate amount = full final amount (or contract amount if not completed), before JV share. WPI-adjusted value = that amount brought to today\'s prices with the Admin Panel WPI table (same factor the Qualification Check uses). Qualification then applies the JV share where the rules require it.' },
         { title: 'Litigation history', columns: [c('caseTitle', 'Case'), c('court', 'Court / forum'), c('status', 'Status'), c('amountInvolved', 'Amount (NPR)', true)],
           rows: cases.map((x: any) => ({ caseTitle: x.data.caseTitle, court: x.data.court ?? '', status: x.status, amountInvolved: num(x.data.amountInvolved) })) },
       ],

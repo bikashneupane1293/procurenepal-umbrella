@@ -21,14 +21,17 @@ import { pdfBytesToText } from './reader/pdf-text';
 import { extractRequirements } from './reader/pdf-requirements';
 
 const KEY = 'egp-read:';
-const READ_GAP_MS = 4000;
+const READ_GAP_MS = 6000;
+const PAUSE_MS = 30 * 60_000; // Task 36: e-GP down (maintenance / 5xx) → wait, then try again
 const MAX_READ_BYTES = 25 * 1024 * 1024;
 const RETRY_AFTER_MS = 2 * 86_400_000;
 const MAX_ATTEMPTS = 3;
 
-type Cached = { status: 'ok' | 'scanned' | 'nodoc' | 'failed'; at: string; attempts: number; doc?: string; pages?: number; rows?: any[]; error?: string };
+type Cached = { status: 'ok' | 'scanned' | 'nodoc' | 'failed' | 'unavailable'; at: string; attempts: number; doc?: string; pages?: number; rows?: any[]; error?: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** e-GP itself not answering (maintenance page, 5xx, network) — not a problem with the document. */
+export const egpDown = (msg: string) => /HTTP 5\d\d|could not be reached|maintenance|timed? ?out|ECONNRESET|ETIMEDOUT/i.test(msg ?? '');
 
 /** The bidding document to read: a real bid document first, e-GP's generated merged one after. */
 export function pickBiddingDoc(docs: EgpDoc[]): EgpDoc | null {
@@ -41,15 +44,17 @@ export function pickBiddingDoc(docs: EgpDoc[]): EgpDoc | null {
 export class EgpReaderService {
   private log = new Logger('EgpReader');
   private running: Promise<any> | null = null;
+  private pausedUntil = 0;
 
   constructor(private prisma: PrismaService, private egp: EgpService) {}
 
   enabled() { return process.env.EGP_AUTOREAD_DISABLED !== 'true' && !process.env.JEST_WORKER_ID; }
-  perRun() { const n = Number(process.env.EGP_AUTOREAD_PER_RUN); return Number.isFinite(n) && n >= 0 ? Math.min(n, 200) : 30; }
+  perRun() { const n = Number(process.env.EGP_AUTOREAD_PER_RUN); return Number.isFinite(n) && n >= 0 ? Math.min(n, 200) : 20; }
+  paused() { return Date.now() < this.pausedUntil; }
 
   /** Start a background batch (no-op if one is already running). Never throws. */
   kick(priorityEgpIds: string[] = []) {
-    if (!this.enabled()) return;
+    if (!this.enabled() || this.paused()) return;
     if (this.running) { if (priorityEgpIds.length) this.pending.push(...priorityEgpIds); return; }
     this.running = this.batch(priorityEgpIds)
       .catch((e) => this.log.warn(`auto-read batch failed: ${e?.message}`))
@@ -66,7 +71,8 @@ export class EgpReaderService {
     const queue = await this.queue(priority);
     let read = 0;
     for (const egpId of queue.slice(0, Math.max(priority.length, this.perRun()))) {
-      await this.readOne(egpId);
+      const r = await this.readOne(egpId);
+      if (r.status === 'unavailable') break; // e-GP is down — stop and try again later
       read++;
       await this.applyCached([egpId]);
       await sleep(READ_GAP_MS);
@@ -98,14 +104,16 @@ export class EgpReaderService {
     const due = (id: string) => {
       const c = done.get(id);
       if (!c) return true;
-      return c.status === 'failed' && c.attempts < MAX_ATTEMPTS && Date.now() - +new Date(c.at) > RETRY_AFTER_MS;
+      const age = Date.now() - +new Date(c.at);
+      if (c.status === 'unavailable' || (c.status === 'failed' && egpDown(c.error ?? ''))) return age > PAUSE_MS;
+      return c.status === 'failed' && c.attempts < MAX_ATTEMPTS && age > RETRY_AFTER_MS;
     };
     const rest = [...best.entries()]
       .filter(([id]) => due(id) && !priority.includes(id))
       .sort(([, a], [, b]) => Number(b.tracked) - Number(a.tracked) || Number(b.works) - Number(a.works) || b.pub - a.pub)
       .map(([id]) => id);
     // asked for by a person: always (re)read unless it already read cleanly
-    const asked = priority.filter((id) => { const c = done.get(id); return !c || c.status === 'failed'; });
+    const asked = priority.filter((id) => { const c = done.get(id); return !c || c.status === 'failed' || c.status === 'unavailable'; });
     return [...new Set(asked), ...rest];
   }
 
@@ -136,8 +144,16 @@ export class EgpReaderService {
         }
       }
     } catch (err: any) {
-      result = { status: 'failed', at: new Date().toISOString(), attempts, error: String(err?.message ?? err).slice(0, 300) };
-      this.log.warn(`auto-read of e-GP ${egpId} failed (attempt ${attempts}): ${result.error}`);
+      const msg = String(err?.message ?? err).slice(0, 300);
+      if (egpDown(msg)) {
+        // not this document's fault: don't use up its attempts, pause everything for a while
+        result = { status: 'unavailable', at: new Date().toISOString(), attempts: prev?.attempts ?? 0, error: msg };
+        this.pausedUntil = Date.now() + PAUSE_MS;
+        this.log.warn(`e-GP is not answering (${msg}) — auto-read paused for 30 minutes`);
+      } else {
+        result = { status: 'failed', at: new Date().toISOString(), attempts, error: msg };
+        this.log.warn(`auto-read of e-GP ${egpId} failed (attempt ${attempts}): ${msg}`);
+      }
     }
     await this.prisma.platformSetting.upsert({
       where: { key: KEY + egpId },
@@ -182,7 +198,9 @@ export class EgpReaderService {
     const t: any = await this.prisma.tender.findFirst({ where: { id: tenderId, tenantId }, select: { egpId: true } });
     if (!t?.egpId) return { status: 'not-egp' };
     const s: any = await this.status(t.egpId);
-    if (start && this.enabled() && (s.status === 'waiting' || s.status === 'failed')) {
+    if (s.status === 'failed' && egpDown(s.error ?? '')) s.status = 'unavailable';
+    if (start && this.enabled() && (s.status === 'waiting' || s.status === 'failed' || s.status === 'unavailable')) {
+      if (this.paused()) return { ...s, status: 'unavailable', retryAt: new Date(this.pausedUntil).toISOString() };
       this.kick([t.egpId]);
       return { ...s, status: 'reading' };
     }

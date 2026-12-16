@@ -35,6 +35,7 @@ export class EgpAutoImportService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
   async tick(now = new Date()) {
+    this.reader.kick(); // Task 36: keep reading between sync slots (no-op while running or paused)
     const slot = slotFor(nptHour(now));
     const key = `${SETTING_PREFIX}${nptToday(now)}:${slot}`;
     const existing = await this.prisma.platformSetting.findUnique({ where: { key } });

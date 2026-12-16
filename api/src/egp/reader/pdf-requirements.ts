@@ -52,7 +52,7 @@ const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 const clip = (s: string, n = 220) => { const f = flat(s); return f.length > n ? f.slice(0, n - 1) + '…' : f; };
 
 const UNIT_MULT: Record<string, number> = { crore: 1e7, cr: 1e7, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, million: 1e6, mn: 1e6, billion: 1e9, arba: 1e9 };
-const mult = (u: string) => UNIT_MULT[u.toLowerCase().replace(/\.$/, '')] ?? 1;
+const mult = (u: string) => { const k = u.toLowerCase().replace(/\.$/, ''); return UNIT_MULT[k] ?? UNIT_MULT[k.replace(/s$/, '')] ?? 1; }; // Task 36: plurals
 
 /** "Rs 1,23,45,678.50" → "1,23,45,678.50" grouping in lakh/crore style, for labels. */
 export function npr(n: number): string {
@@ -71,6 +71,14 @@ export function npr(n: number): string {
  *    words takes that unit.
  * Bare amounts under 1 lakh without a unit are ignored (fees, page numbers, form numbers).
  */
+/** A small amount written with an explicit currency prefix ("NRs 50,000"), at least `min`. */
+function smallPrefixedAmount(text: string, min: number): { amount: number; at: number; raw: string } | null {
+  const m = /\b(?:N\.?\s?Rs\.?|NPR|Rs\.?)\s*:?\s*(\d[\d,]*(?:\.\d+)?)/i.exec(text);
+  if (!m) return null;
+  const v = Number(m[1].replace(/,/g, ''));
+  return Number.isFinite(v) && v >= min ? { amount: v, at: m.index, raw: m[0] } : null;
+}
+
 export function moneyAmounts(text: string): { amount: number; at: number; raw: string }[] {
   const out: { amount: number; at: number; raw: string }[] = [];
   const re = /(?:\b(N\.?\s?Rs\.?|NPR|Rs\.?)\s*:?\s*)?(?<![\d.,])(\d[\d,]*(?:\.\d+)?)/gi;
@@ -80,8 +88,9 @@ export function moneyAmounts(text: string): { amount: number; at: number; raw: s
     const value = Number(n.replace(/,/g, ''));
     if (!isFinite(value) || !value) continue;
     const after = text.slice(m.index + raw.length, m.index + raw.length + 70);
-    const direct = after.match(/^\s*(crore|cr\.|lakhs?|lacs?|million|mn|billion|arba)\b/i);
-    const delayed = after.match(/^((?:\s+[^\d\s]+){1,6}?)\s+(crore|lakhs?|lacs?|million)\b/i);
+    // Task 36: plural units too ("27.00 Millions", "2 crores") — real IFBs write both
+    const direct = after.match(/^\s*(crores?|cr\.|lakhs?|lacs?|millions?|mn|billions?|arba)\b/i);
+    const delayed = after.match(/^((?:\s+[^\d\s]+){1,6}?)\s+(crores?|lakhs?|lacs?|millions?)\b/i);
     let amount: number | null = null;
     let shown = raw;
     if (direct) { amount = value * mult(direct[1]); shown = raw + direct[0]; }
@@ -196,7 +205,10 @@ function similarContract(text: string): FoundRequirement | null {
   const cands: Candidate<number>[] = [];
   let count: number | undefined, lookback: number | undefined, partner: number | undefined, description: string | undefined;
   for (const w of ws) {
-    const amounts = moneyAmounts(w.text);
+    // Task 36: skip the SBD's own value-band headings — "(i) For Works with Estimated value (…) up to
+    // NRs. 100 million" / "above NRs. 100 million" — they are not the requirement (real documents
+    // read on the server returned NRs 10 crore as the similar-contract value because of this).
+    const amounts = moneyAmounts(w.text).filter((a) => !/estimated value[^]{0,90}?(?:up\s*to|upto|above|exceeding)\s*(?:N\.?\s?Rs\.?|NPR|Rs\.?)?\s*$/i.test(w.text.slice(Math.max(0, a.at - 160), a.at)));
     if (!amounts.length) continue;
     const first = amounts[0];
     cands.push({ value: first.amount, key: npr(first.amount), source: clip(w.text.slice(0, Math.max(160, first.at + 40))), strong: /^\(?a\)?\s|^Contracts? of Similar/i.test(w.text) || amounts.length > 1 });
@@ -233,7 +245,9 @@ function bidSecurity(text: string): FoundRequirement | null {
   const cands: Candidate<number>[] = [];
   let beyond: number | undefined;
   for (const w of windows(text, anchor, 500)) {
-    const a = moneyAmounts(w.text)[0];
+    // Task 36: small works / sealed quotations often ask for less than 1 lakh (e.g. NRs 50,000),
+    // which the general money reader deliberately ignores — accept those when written as "NRs …".
+    const a = moneyAmounts(w.text)[0] ?? smallPrefixedAmount(w.text, 5000);
     if (!a) continue;
     cands.push({ value: a.amount, key: npr(a.amount), source: clip(w.text), strong: /ITB\s*19/i.test(text.slice(Math.max(0, w.at - 120), w.at)) });
     const b = w.text.match(/valid for\s+(?:a period of\s+)?(\d+)\s*(?:\(\s*\w+\s*\)\s*)?days beyond/i);

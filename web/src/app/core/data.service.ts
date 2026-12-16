@@ -77,6 +77,8 @@ export class DataService {
   adminSaveSbd(items: any[]): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/sbd`, { items })); }
   adminSetModules(id: string, body: { modules?: string[]; usePlanDefault?: boolean }): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/tenants/${id}/modules`, body)); }
   adminSetPlan(id: string, body: any): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants/${id}/plan`, body)); }
+  adminDeleteTenant(id: string): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants/${id}/delete`, {})); }
+  adminRestoreTenant(id: string): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants/${id}/restore`, {})); }
   adminToggleActive(id: string, isActive: boolean): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/admin/tenants/${id}/active`, { isActive })); }
   adminStats(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/stats`)); }
   adminBilling(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/billing`)); }

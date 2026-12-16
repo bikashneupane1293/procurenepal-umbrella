@@ -135,7 +135,7 @@ import { nptToday } from '../../core/nepal-time';
           <table>
             <thead><tr><th>Workspace</th><th>Owner</th><th>Users</th><th>Plan</th><th>Expiry</th><th>Status</th><th>Created</th><th></th></tr></thead>
             <tbody>
-              @for (t of tenants(); track t.id) {
+              @for (t of liveTenants(); track t.id) {
                 <tr>
                   <td><strong>{{ t.name }}</strong><div class="muted">{{ t.slug }}</div></td>
                   <td>{{ t.ownerEmail ?? '—' }}</td>
@@ -159,10 +159,28 @@ import { nptToday } from '../../core/nepal-time';
                   </td>
                 </tr>
               }
-              @if (!tenants().length) { <tr><td colspan="7" class="empty">No workspaces yet.</td></tr> }
+              @if (!liveTenants().length) { <tr><td colspan="8" class="empty">No workspaces yet.</td></tr> }
             </tbody>
           </table>
         </div>
+        @if (deletedTenants().length) {
+          <h3 style="margin-top:18px">🗑 Deleted workspaces ({{ deletedTenants().length }}) — recoverable</h3>
+          <p class="help">Nothing in these workspaces was erased. Their users can't sign in until you restore them.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Workspace</th><th>Owner</th><th>Users</th><th>Deleted</th><th>By</th><th></th></tr></thead>
+            <tbody>
+              @for (t of deletedTenants(); track t.id) {
+                <tr>
+                  <td><strong>{{ t.name }}</strong><div class="muted">{{ t.slug }}</div></td>
+                  <td>{{ t.ownerEmail ?? '—' }}</td><td>{{ t.userCount }}</td>
+                  <td>{{ t.deletedAt | date: 'yyyy-MM-dd HH:mm' }}</td><td>{{ t.deletedBy ?? '—' }}</td>
+                  <td class="row-actions"><button class="btn gold small" (click)="restoreTenant(t)">↩ Restore</button></td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+        }
+        @if (wsMsg()) { <div class="msg info">{{ wsMsg() }}</div> }
       </div>
 
       @if (selected(); as d) {
@@ -171,6 +189,7 @@ import { nptToday } from '../../core/nepal-time';
           <div class="actions" style="margin-top:0">
             <button class="btn light" (click)="toggleActive(d.tenant)">{{ d.tenant.isActive ? 'Pause this workspace' : 'Reactivate this workspace' }}</button>
             <button class="btn light" [disabled]="exportBusy()" (click)="exportTenant(d.tenant)">{{ exportBusy() ? 'Preparing…' : '⬇ Download all their data (Excel)' }}</button>
+            <button class="btn light" style="color:#b42318" (click)="deleteTenant(d.tenant)" title="Recoverable — moves it to Deleted workspaces; Restore brings it back">🗑 Delete workspace</button>
           </div>
           @if (exportMsg()) { <p class="help">{{ exportMsg() }}</p> }
 
@@ -485,6 +504,27 @@ export class AdminPage {
   fullLink(path: string) { return `${location.origin}${path}`; }
   async copyLink(path: string) {
     try { await navigator.clipboard.writeText(this.fullLink(path)); this.copied.set(true); setTimeout(() => this.copied.set(false), 2500); } catch { /* clipboard blocked */ }
+  }
+
+  // Task 36: recoverable workspace delete
+  liveTenants = computed(() => this.tenants().filter((t) => !t.deletedAt));
+  deletedTenants = computed(() => this.tenants().filter((t) => !!t.deletedAt));
+  wsMsg = signal('');
+  async deleteTenant(tenant: any) {
+    if (!confirm(`Delete workspace "${tenant.name}"?\n\nThis is recoverable: nothing is erased. The workspace is paused, its users can't sign in, and it moves to "Deleted workspaces" where Restore brings everything back.`)) return;
+    try {
+      const r = await this.data.adminDeleteTenant(tenant.id);
+      this.wsMsg.set(`"${tenant.name}" moved to Deleted workspaces (${r?.usersSignedOut ?? 0} user(s) can't sign in until restored).`);
+      this.selectedId.set(null);
+      await this.refresh();
+    } catch (e: any) { this.wsMsg.set('Could not delete: ' + (e?.error?.message ?? e?.message ?? 'unknown error')); }
+  }
+  async restoreTenant(tenant: any) {
+    try {
+      const r = await this.data.adminRestoreTenant(tenant.id);
+      this.wsMsg.set(`"${tenant.name}" restored — ${r?.usersRestored ?? 0} user(s) can sign in again.`);
+      await this.refresh();
+    } catch (e: any) { this.wsMsg.set('Could not restore: ' + (e?.error?.message ?? e?.message ?? 'unknown error')); }
   }
 
   async toggleActive(tenant: any) {
