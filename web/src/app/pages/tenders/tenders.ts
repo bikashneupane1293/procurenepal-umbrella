@@ -10,6 +10,7 @@ import { showBoth } from '../../core/nepali-date';
 import { ImportPanel } from '../../shared/import-panel';
 import { PdfFill, PdfApply } from '../../shared/pdf-fill';
 import { EgpImport } from '../../shared/egp-import';
+import { estimateTenderCost } from '../../core/tender-estimate';
 import type { SheetRow } from '../../core/sheets';
 import { firstValueFrom } from 'rxjs';
 
@@ -223,6 +224,29 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
            auto-synced government feed) as the two main sections, with Participated Tenders split
            out below once you've committed to one, and anything else (submitted/won/lost/etc.)
            tucked away so nothing from before this redesign goes missing. -->
+      <!-- Task 33 (Dec 16): a top-line rollup of what's realistically counted toward your active
+           pipeline's value. boqAmount (the real, confirmed figure) counts at full confidence;
+           anything only ESTIMATED from Bid Security is shown separately and labelled, never mixed
+           silently into the counted total. -->
+      <div class="panel estimate-summary">
+        <h2>Total Estimated Amount (Excluding VAT)</h2>
+        @if (estimateSummary().countedTotal > 0) {
+          <div class="big-amount">NRs {{ num(estimateSummary().countedTotal) | number: '1.0-0' }}</div>
+        } @else {
+          <div class="big-amount muted">No verified amounts</div>
+        }
+        <p class="help">
+          {{ estimateSummary().countedCount }} of {{ estimateSummary().total }} active tenders counted
+          @if (estimateSummary().notVerifiedCount) { · {{ estimateSummary().notVerifiedCount }} not verified (not counted) }
+        </p>
+        @if (estimateSummary().assumedCount) {
+          <p class="help">
+            ESTIMATED / ASSUMED from tender requirements, not counted: NRs {{ num(estimateSummary().assumedTotal) | number: '1.0-0' }}
+            from {{ estimateSummary().assumedCount }} {{ estimateSummary().assumedCount === 1 ? 'tender' : 'tenders' }}
+          </p>
+        }
+      </div>
+
       <div class="panel">
         <div class="bar tight"><h2>📝 To Participate ({{ toParticipate().length }})</h2></div>
         <p class="help">Tenders you're actively preparing a bid for — added by hand, or picked up from the eGP Tenders feed below.</p>
@@ -235,7 +259,14 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
                   <td><strong>{{ t.ifbNumber }}</strong>@if (t.source === 'egp') { <span class="tag">eGP</span> }</td>
                   <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }} @if (t.projectType) { · {{ t.projectType }} }</div></td>
                   <td>{{ both(t.deadlineDate) }}</td>
-                  <td class="num">{{ t.boqAmount != null ? (num(t.boqAmount) | number: '1.0-0') : '—' }}</td>
+                  <td class="num">
+                    @if (t.boqAmount != null) {
+                      {{ num(t.boqAmount) | number: '1.0-0' }}
+                    } @else if (estimateDisplay(t); as est) {
+                      <span [title]="est.note">{{ num(est.amount) | number: '1.0-0' }}</span>
+                      <span class="tag estimated" [class.high]="est.confidence === 'high'">ESTIMATED</span>
+                    } @else { — }
+                  </td>
                   <td class="row-actions">
                     <a class="btn small" [routerLink]="['/tenders', t.id]">Check qualification →</a>
                     <button class="btn gold small" (click)="markParticipated(t)" title="Move to Participated Tenders once you've actually submitted">✅ Participated</button>
@@ -257,16 +288,50 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
           <button class="btn light" (click)="showEgp.set(!showEgp())">➕ Import one directly</button>
         </div>
         <p class="help">Synced automatically from the government e-GP site, morning and every 6 hours — no need to click Import. Pick one up into "To Participate" when you decide to bid.</p>
+        <!-- Task 33 (Dec 16): filters modelled on bolpatra.gov.np's own "Published projects"
+             search (category / contract type / envelope / method / district), adapted to filter
+             this already-loaded feed client-side rather than re-querying e-GP. Options are built
+             from whatever values the real feed actually contains, so they never go stale. -->
+        <div class="filters">
+          <select [ngModel]="egpFilter().category" (ngModelChange)="setEgpFilter('category', $event)">
+            <option value="">All categories</option>
+            @for (o of egpFilterOptions().categories; track o) { <option [value]="o">{{ o }}</option> }
+          </select>
+          <select [ngModel]="egpFilter().contractType" (ngModelChange)="setEgpFilter('contractType', $event)">
+            <option value="">All contract types</option>
+            @for (o of egpFilterOptions().contractTypes; track o) { <option [value]="o">{{ o }}</option> }
+          </select>
+          <select [ngModel]="egpFilter().envelope" (ngModelChange)="setEgpFilter('envelope', $event)">
+            <option value="">Single + Double envelope</option>
+            <option value="Single">Single envelope</option>
+            <option value="Double">Double envelope</option>
+          </select>
+          <select [ngModel]="egpFilter().method" (ngModelChange)="setEgpFilter('method', $event)">
+            <option value="">All procurement methods</option>
+            @for (o of egpFilterOptions().methods; track o) { <option [value]="o">{{ o }}</option> }
+          </select>
+          <input [ngModel]="egpFilter().district" (ngModelChange)="setEgpFilter('district', $event)" placeholder="District / location contains…" />
+          <input [ngModel]="egpFilter().q" (ngModelChange)="setEgpFilter('q', $event)" placeholder="Search IFB no. or project title…" />
+          @if (egpFilterActive()) { <button class="btn light small" (click)="clearEgpFilter()">Clear filters</button> }
+        </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="sortable" (click)="sortToggle('egp','ifb')">IFB No. <span class="sarr">{{ sortArrow('egp','ifb') }}</span></th><th class="sortable" (click)="sortToggle('egp','project')">Project <span class="sarr">{{ sortArrow('egp','project') }}</span></th><th class="sortable" (click)="sortToggle('egp','envelope')">Envelope <span class="sarr">{{ sortArrow('egp','envelope') }}</span></th><th class="sortable" (click)="sortToggle('egp','deadline')">Deadline <span class="sarr">{{ sortArrow('egp','deadline') }}</span></th><th></th></tr></thead>
+            <thead><tr><th class="sortable" (click)="sortToggle('egp','ifb')">IFB No. <span class="sarr">{{ sortArrow('egp','ifb') }}</span></th><th class="sortable" (click)="sortToggle('egp','project')">Project <span class="sarr">{{ sortArrow('egp','project') }}</span></th><th class="sortable" (click)="sortToggle('egp','envelope')">Envelope <span class="sarr">{{ sortArrow('egp','envelope') }}</span></th><th class="sortable" (click)="sortToggle('egp','deadline')">Deadline <span class="sarr">{{ sortArrow('egp','deadline') }}</span></th><th class="num">Est. (excl. VAT)</th><th></th></tr></thead>
             <tbody>
-              @for (t of egpFeed(); track t.id) {
+              @for (t of egpFiltered(); track t.id) {
                 <tr>
                   <td><strong>{{ t.ifbNumber }}</strong></td>
                   <td>{{ t.projectTitle }}<div class="help">{{ t.procuringEntity || '' }} @if (t.procurementCategory) { · {{ t.procurementCategory }} }</div></td>
                   <td>{{ envelopeLabel(t.envelopeProcedure) }}</td>
                   <td>{{ both(t.deadlineDate) }}</td>
+                  <td class="num">
+                    @if (t.boqAmount != null) {
+                      {{ num(t.boqAmount) | number: '1.0-0' }}
+                    } @else if (estimateDisplay(t); as est) {
+                      <span [title]="est.note">{{ num(est.amount) | number: '1.0-0' }}</span>
+                      <span class="tag estimated" [class.high]="est.confidence === 'high'">ESTIMATED</span>
+                    } @else { <span class="help">not yet read</span> }
+                  </td>
                   <td class="row-actions">
                     <a class="btn small" [routerLink]="['/tenders', t.id]">View →</a>
                     <button class="btn gold small" (click)="trackTender(t)">+ Track to participate</button>
@@ -274,7 +339,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="5" class="empty">Nothing open on e-GP yet — the next sync runs at 00:00 / 06:00 / 12:00 / 18:00 Nepal Time.</td></tr>
+                <tr><td colspan="6" class="empty">{{ egpFilterActive() ? 'No e-GP tenders match these filters.' : 'Nothing open on e-GP yet — the next sync runs at 00:00 / 06:00 / 12:00 / 18:00 Nepal Time.' }}</td></tr>
               }
             </tbody>
           </table>
@@ -335,6 +400,17 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
     }
   `,
   styles: [UI_STYLES, `
+    /* Task 33 (Dec 16) */
+    .estimate-summary { text-align: left; }
+    .estimate-summary h2 { margin: 0 0 6px; font-size: 14px; color: #555; text-transform: uppercase; letter-spacing: .03em; }
+    .estimate-summary .big-amount { font-size: 28px; font-weight: 700; color: #1e5bb8; }
+    .estimate-summary .big-amount.muted { color: #999; font-size: 18px; font-weight: 500; }
+    .estimate-summary .help { margin: 4px 0 0; }
+    .tag.estimated { background: #fff4e0; color: #9a6400; border: 1px solid #f0d9a6; font-size: 10px; padding: 1px 5px; border-radius: 3px; margin-left: 6px; white-space: nowrap; }
+    .tag.estimated.high { background: #e8f4ea; color: #1c7a34; border-color: #bfe3c6; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+    .filters select, .filters input { font-size: 13px; padding: 5px 8px; border: 1px solid #d7dbe0; border-radius: 5px; background: #fff; }
+    .filters input { min-width: 180px; }
     th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
     th.sortable:hover { color: #1e5bb8; }
     th.sortable .sarr { font-size: 11px; opacity: .55; margin-left: 2px; }
@@ -415,6 +491,68 @@ export class TendersPage {
   otherTenders = computed(() => {
     const shown = new Set([...this.tenders().filter((t) => t.tracking && t.status === 'active'), ...this.tenders().filter((t) => t.source === 'egp' && !t.tracking), ...this.tenders().filter((t) => t.status === 'participated')].map((t) => t.id));
     return this.sorted('other', this.tenders().filter((t) => !shown.has(t.id)));
+  });
+
+  // Task 33 (Dec 16): estimate helper wired into both the "To Participate" and "eGP Tenders"
+  // tables (estimateDisplay), plus a top-line rollup over the active pipeline (estimateSummary)
+  // and a bolpatra-style filter set scoped to the eGP Tenders feed (egpFilter / egpFiltered).
+  // See web/src/app/core/tender-estimate.ts for the formula and its sourcing.
+  estimateDisplay(t: any): { amount: number; confidence: 'high' | 'medium'; note: string } | null {
+    const est = estimateTenderCost(t);
+    if (!est) return null;
+    return { amount: est.amountExclVatNPR, confidence: est.confidence, note: est.note };
+  }
+
+  estimateSummary = computed(() => {
+    const rows = this.toParticipate();
+    let countedTotal = 0, countedCount = 0, assumedTotal = 0, assumedCount = 0, notVerifiedCount = 0;
+    for (const t of rows) {
+      if (t.boqAmount != null) {
+        countedTotal += Number(t.boqAmount);
+        countedCount++;
+      } else {
+        const est = estimateTenderCost(t);
+        if (est) { assumedTotal += est.amountExclVatNPR; assumedCount++; }
+        else notVerifiedCount++;
+      }
+    }
+    return { total: rows.length, countedTotal, countedCount, assumedTotal, assumedCount, notVerifiedCount };
+  });
+
+  egpFilter = signal<{ category: string; contractType: string; envelope: string; method: string; district: string; q: string }>(
+    { category: '', contractType: '', envelope: '', method: '', district: '', q: '' },
+  );
+  setEgpFilter(key: 'category' | 'contractType' | 'envelope' | 'method' | 'district' | 'q', value: string) {
+    this.egpFilter.set({ ...this.egpFilter(), [key]: value });
+  }
+  clearEgpFilter() {
+    this.egpFilter.set({ category: '', contractType: '', envelope: '', method: '', district: '', q: '' });
+  }
+  egpFilterActive = computed(() => Object.values(this.egpFilter()).some((v) => v !== ''));
+  egpFilterOptions = computed(() => {
+    const rows = this.egpFeed();
+    const uniq = (pick: (t: any) => string | null | undefined) =>
+      [...new Set(rows.map(pick).filter((v): v is string => !!v))].sort();
+    return {
+      categories: uniq((t) => t.procurementCategory),
+      contractTypes: uniq((t) => t.contractType),
+      methods: uniq((t) => t.procurementMethod),
+    };
+  });
+  egpFiltered = computed(() => {
+    const f = this.egpFilter();
+    return this.egpFeed().filter((t) => {
+      if (f.category && t.procurementCategory !== f.category) return false;
+      if (f.contractType && t.contractType !== f.contractType) return false;
+      if (f.method && t.procurementMethod !== f.method) return false;
+      if (f.envelope && this.envelopeLabel(t.envelopeProcedure) !== f.envelope) return false;
+      if (f.district && !(t.projectLocation ?? '').toLowerCase().includes(f.district.toLowerCase())) return false;
+      if (f.q) {
+        const q = f.q.toLowerCase();
+        if (!(t.ifbNumber ?? '').toLowerCase().includes(q) && !(t.projectTitle ?? '').toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
   });
 
   trackTender(t: any) {

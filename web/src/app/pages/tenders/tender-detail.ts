@@ -44,8 +44,16 @@ interface JvRow { companyId: string; share: number | null; }
       }
     </div>
 
-    @if (loadError()) { <div class="msg error">{{ loadError() }}</div> }
-    @if (!tender() && !loadError()) { <div class="msg info">Loading tender… (the first load can take up to a minute while the server wakes up)</div> }
+    <!-- Task 33 (Dec 16): the "Loading tender..." message used to never change no matter how
+         long the Render free-tier cold start actually took, with no way to tell a slow-but-fine
+         load from one that had genuinely failed. Now it counts up, and a 90s client-side timeout
+         (data.service.ts) plus a visible Retry button mean it can no longer hang forever silently. -->
+    @if (loadError()) { <div class="msg error">{{ loadError() }} <a class="link" (click)="retryLoad()">Try again</a></div> }
+    @if (!tender() && !loadError()) {
+      <div class="msg info">
+        Loading tender… ({{ loadElapsedSec() < 20 ? 'the first load can take up to a minute while the server wakes up' : loadElapsedSec() + 's elapsed — the server is still waking up' }})
+      </div>
+    }
 
     @if (tender(); as t) {
       <h1>{{ t.ifbNumber }}</h1>
@@ -775,9 +783,20 @@ export class TenderDetailPage {
 
   reportResults = computed(() => [...(this.all()?.results ?? []), ...this.jvResults()]);
 
-  constructor() {
+  // Task 33 (Dec 16): ticks once a second while the initial load is in flight, purely to make the
+  // loading message honest about how long it's actually been (see the template above). Cleared on
+  // success, on error, and (defensively) by the 90s timeout in data.service.ts either way.
+  loadElapsedSec = signal(0);
+  private loadTimer: ReturnType<typeof setInterval> | null = null;
+
+  private loadTender() {
+    this.loadError.set('');
+    this.loadElapsedSec.set(0);
+    if (this.loadTimer) clearInterval(this.loadTimer);
+    this.loadTimer = setInterval(() => this.loadElapsedSec.update((s) => s + 1), 1000);
     this.data.getTender(this.id).subscribe({
       next: (t) => {
+        if (this.loadTimer) { clearInterval(this.loadTimer); this.loadTimer = null; }
         this.tender.set(t);
         // Show a checklist saved on an earlier visit (or just after import) without re-reading the PDF.
         if (t.readinessChecklist?.items?.length && !this.checklist()) {
@@ -788,8 +807,17 @@ export class TenderDetailPage {
           this.autoReadChecklist();
         }
       },
-      error: (err) => this.loadError.set(errorText(err)),
+      error: (err) => {
+        if (this.loadTimer) { clearInterval(this.loadTimer); this.loadTimer = null; }
+        this.loadError.set(errorText(err));
+      },
     });
+  }
+
+  retryLoad() { this.loadTender(); }
+
+  constructor() {
+    this.loadTender();
     this.data.getCompanies().subscribe({ next: (l) => this.companies.set(l), error: () => {} });
     this.loadHistory();
     this.loadSavedReqs();

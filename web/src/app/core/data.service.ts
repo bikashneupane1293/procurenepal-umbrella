@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map, firstValueFrom } from 'rxjs';
+import { Observable, map, firstValueFrom, timeout } from 'rxjs';
 import { API_URL } from './config';
 
 // Accepts either a plain list or a list wrapped as { data: [...] } / { items: [...] }
@@ -137,8 +137,12 @@ export class DataService {
   getTenders(): Observable<any[]> {
     return this.http.get(`${API_URL}/tenders`).pipe(map(toList));
   }
+  // Task 33 (Dec 16): the Render free-tier API can cold-start for well over the minute the old
+  // loading message promised, with nothing telling the person whether it's still working or truly
+  // stuck. A 90s client-side ceiling turns "stuck forever" into a real, catchable error so
+  // tender-detail.ts can show an elapsed-time message and a Retry button instead of a static one.
   getTender(id: string): Observable<any> {
-    return this.http.get(`${API_URL}/tenders/${id}`);
+    return this.http.get(`${API_URL}/tenders/${id}`).pipe(timeout(90_000));
   }
   createTender(body: any): Observable<any> {
     return this.http.post(`${API_URL}/tenders`, body);
@@ -301,6 +305,7 @@ export function errorText(err: any): string {
   const m = err?.error?.message;
   if (Array.isArray(m)) return m.join(', ');
   if (typeof m === 'string') return m;
+  if (err?.name === 'TimeoutError') return "The server is taking much longer than usual to wake up. It's likely still starting — wait a bit and try again.";
   if (err?.status === 0) return 'Cannot reach the server. Please wait a minute and try again.';
   return err?.message || 'Something went wrong';
 }
