@@ -67,10 +67,63 @@ export function normUnit(u: string | null | undefined): string {
   return UNIT_ALIASES[raw] ?? raw;
 }
 
-/** Two activity names match if one contains the other (after normalising). */
+// ---------------------------------------------------------------- Task 39: key-activity names
+// Bidding documents and certificates name the same work differently. Cement concrete is matched by
+// GRADE: "M20", "M-20 concrete", "RCC M20", "RCC 1:1.5:3", "1:1.5:3 concrete" are all M20, and a
+// requirement of M20 is met by M20 or any HIGHER grade (M25, M30, M35 …) — never a lower one.
+// Nominal mixes → grade (IS 456 / Nepal norms practice): 1:1:2 ≈ M25, 1:1.5:3 ≈ M20, 1:2:4 ≈ M15,
+// 1:3:6 ≈ M10, 1:4:8 ≈ M7.5. Asphalt/bituminous "concrete" and plum concrete are separate works.
+const NOMINAL_MIX: Record<string, number> = { '1:1:2': 25, '1:1.5:3': 20, '1:2:4': 15, '1:3:6': 10, '1:4:8': 7.5 };
+
+/** Grade of cement concrete named in an activity, e.g. "RCC M-25" → 25, "PCC 1:2:4" → 15; null if none. */
+export function concreteGrade(name: string | null | undefined): number | null {
+  const t = String(name ?? '').toLowerCase();
+  const m = t.match(/(?:^|[^a-z0-9])m\s*-?\s*(\d{1,2}(?:\.\d)?)(?![\d.]*\s*(?:mm|m\b|cm|km|meter|metre))/);
+  if (m) { const g = Number(m[1]); if (g >= 5 && g <= 80) return g; }
+  const r = t.replace(/\s+/g, '').match(/(?:^|[^\d.])1:(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)(?![\d.:])/);
+  if (r) { const g = NOMINAL_MIX[`1:${Number(r[1])}:${Number(r[2])}`]; if (g) return g; }
+  return null;
+}
+
+const ASPHALT = /asphalt|bitumin|\bac\b|\bdbm\b|\bbc\b|premix|black ?top|\bsdbc\b/;
+const PLUM = /\bplum\b|\bplumb\b|boulder concrete/;
+/** Cement concrete (not asphalt, not plum)? */
+function isCementConcrete(n: string, grade: number | null) {
+  if (ASPHALT.test(n) || PLUM.test(n)) return false;
+  return grade !== null || /\bconcrete\b|\brcc\b|\bpcc\b|\br c c\b|\bp c c\b|\bcement concrete\b/.test(n);
+}
+
+/** Groups of names that mean the same work (checked after the concrete rule). */
+const SAME_WORK: RegExp[] = [
+  /reinforc(?!ed (?:cement )?concrete)|\brebar|\btmt\b|\bhysd\b|steel bars?|bar bending|reinforced steel|\bsteel works?\b|\bm\.?s\.? bars?/,
+  ASPHALT,
+  PLUM,
+  /stone masonry|\brrm\b|random rubble/,
+  /brick (?:masonry|work)|\bbrickwork/,
+  /gabion/,
+  /formwork|shuttering/,
+  /excavation|earth ?work|cutting/,
+  /sub-?base|\bgsb\b|granular sub/,
+  /\bbase course|\bwbm\b|wet mix|\bwmm\b|crusher run/,
+  /hdpe pipe|hdp pipe/,
+  /\bgi pipe|galvani[sz]ed (?:iron )?pipe/,
+  /\bdi pipe|ductile iron/,
+];
+
+/** Do two activity names mean the same work? Concrete: by grade (candidate ≥ required). Others:
+ *  same synonym group, or one name contains the other (as before). */
 export function activityMatches(required: string, candidate: string): boolean {
   const a = normName(required);
   const b = normName(candidate);
   if (!a || !b) return false;
+  const ra = String(required).toLowerCase(), cb = String(candidate).toLowerCase();
+  const ga = concreteGrade(ra), gb = concreteGrade(cb);
+  const ca = isCementConcrete(ra, ga), cc = isCementConcrete(cb, gb);
+  if (ca || cc) {
+    if (!(ca && cc)) return false;                 // concrete vs something else
+    if (ga === null) return true;                  // "Concrete works" (no grade) — any cement concrete
+    return gb !== null && gb >= ga;                // M20 needed → M20, M25, M30 … done; never lower or unknown
+  }
+  for (const g of SAME_WORK) if (g.test(a) && g.test(b)) return true;
   return a === b || b.includes(a) || a.includes(b);
 }

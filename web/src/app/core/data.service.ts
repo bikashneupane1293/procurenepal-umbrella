@@ -83,6 +83,8 @@ export class DataService {
   adminRestoreTenant(id: string): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/admin/tenants/${id}/restore`, {})); }
   adminToggleActive(id: string, isActive: boolean): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/admin/tenants/${id}/active`, { isActive })); }
   adminStats(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/stats`)); }
+  egpReaderAdmin(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/egp/reader-admin`)); }
+  egpReaderAdminRun(retryFailed: boolean): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/egp/reader-admin/run`, { retryFailed })); }
   adminBilling(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/billing`)); }
 
   // ---------- Companies ----------

@@ -76,6 +76,21 @@ describe('fiscal-year helpers', () => {
     expect(activityMatches('Asphalt concrete', 'ASPHALT CONCRETE (AC)')).toBe(true);
     expect(activityMatches('Asphalt concrete', 'Gabion wall')).toBe(false);
   });
+
+  it('Task 39: concrete by grade — same names, higher grades count, lower never', () => {
+    for (const c of ['M20 concrete', 'M20', 'RCC M20', 'RCC 1:1.5:3', '1:1.5:3 concrete', 'M-20 Grade Concrete', 'RCC M25 or above Grade Concrete', 'M30', 'Concrete works of grade M-35 or Above'])
+      expect([c, activityMatches('M20 Grade Concrete', c)]).toEqual([c, true]);
+    for (const c of ['M15 concrete', 'PCC 1:2:4', 'PCC 1:3:6', 'Concrete works', 'Asphalt concrete', 'Plum Concrete', 'Stone masonry 1:4'])
+      expect([c, activityMatches('M20 Grade Concrete', c)]).toEqual([c, false]);
+    expect(activityMatches('Concrete works', 'RCC M25')).toBe(true);
+    expect(activityMatches('Concrete works', 'Asphalt concrete')).toBe(false);
+    expect(activityMatches('Reinforcement Works', 'Reinforced Steel Works')).toBe(true);
+    expect(activityMatches('Reinforcement Works', 'TMT bar bending and fixing')).toBe(true);
+    expect(activityMatches('Reinforcement Works', 'RCC M25')).toBe(false);
+    expect(activityMatches('Asphalt concrete or Bituminious Road', 'Bituminous concrete (BC)')).toBe(true);
+    expect(activityMatches('Plum Concrete', 'Plum concrete 40% boulder')).toBe(true);
+    expect(activityMatches('Stone Masonry works (1:4)', 'Random rubble masonry')).toBe(true);
+  });
 });
 
 describe('rule sets', () => {

@@ -5,6 +5,7 @@ import { pdfReadNote } from '../core/pdf-requirements';
 import { showBoth } from '../core/nepali-date';
 
 const loadPdf = () => Promise.all([import('../core/pdf-reader'), import('../core/pdf-parse')]);
+const loadOcr = () => import('../core/pdf-ocr'); // Task 39: OCR for scanned PDFs and photos
 
 export interface PdfApply { fields: Record<string, any>; activities: FoundActivity[]; fileName: string; }
 
@@ -34,9 +35,9 @@ const DATES = new Set(['deadlineDate', 'publicationDate', 'startDate', 'completi
   imports: [DecimalPipe],
   template: `
     <div class="pdf-bar">
-      <button type="button" class="btn light" (click)="file.click()" [disabled]="busy()">{{ busy() ? (progress() || 'Reading PDF…') : '📄 Read from PDF' }}</button>
-      <span class="help">{{ kind() === 'tender' ? 'Choose the IFB or the full bidding document PDF' : kind() === 'guarantee' ? 'Choose the bank guarantee (bid / performance security) PDF' : 'Choose the experience / completion certificate PDF' }} — the form fills itself, you check and save. The PDF stays on your computer.</span>
-      <input #file type="file" accept="application/pdf,.pdf" hidden (change)="onFile($event)" />
+      <button type="button" class="btn light" (click)="file.click()" [disabled]="busy()">{{ busy() ? (progress() || 'Reading PDF…') : '📄 Read from PDF / photo' }}</button>
+      <span class="help">{{ kind() === 'tender' ? 'Choose the IFB or the full bidding document PDF' : kind() === 'guarantee' ? 'Choose the bank guarantee (bid / performance security) PDF' : 'Choose the experience / completion certificate PDF' }} — the form fills itself, you check and save. Scanned PDFs and photos (JPG/PNG) are read with OCR. The file stays on your computer.</span>
+      <input #file type="file" accept="application/pdf,.pdf,image/*" hidden (change)="onFile($event)" />
     </div>
     @if (error()) { <div class="msg error">{{ error() }}</div> }
     @if (found(); as f) {
@@ -128,14 +129,34 @@ export class PdfFill {
     this.busy.set(true);
     try {
       const [{ readPdfText }, parse] = await loadPdf();
-      // the whole document — Section III (EQC) and the SCC are often past page 80
-      const pdf = await readPdfText(file, 600, (p, n) => { if (p % 10 === 0 || p === n) this.progress.set(`Reading page ${p} of ${n}…`); });
-      this.readNote.set(pdfReadNote(pdf));
-      if (pdf.scanned) {
-        this.error.set('This PDF looks like a scanned image (no text inside), so it cannot be read yet. Please type the values. (Reading scanned PDFs is planned.)');
+      const isImage = /^image\//.test(file.type) || /\.(jpe?g|png|webp|bmp|tiff?)$/i.test(file.name);
+      let text = '';
+      let scanned = false;
+      if (isImage) {
+        this.progress.set('Reading the photo with OCR…');
+        const o = await (await loadOcr()).ocrImage(file);
+        text = o.text;
+        this.readNote.set(`Read with OCR from a photo (recognition ${o.meanConfidence}%). OCR can misread digits — check every value.`);
+        scanned = text.replace(/\s/g, '').length < 40;
+      } else {
+        // the whole document — Section III (EQC) and the SCC are often past page 80
+        const pdf = await readPdfText(file, 600, (p, n) => { if (p % 10 === 0 || p === n) this.progress.set(`Reading page ${p} of ${n}…`); });
+        this.readNote.set(pdfReadNote(pdf));
+        text = pdf.text;
+        if (pdf.scanned) {
+          // Task 39: scanned PDF → OCR (free, in this browser)
+          const maxPages = this.kind() === 'tender' ? 80 : 15;
+          const o = await (await loadOcr()).ocrPdf(file, maxPages, (p, n) => this.progress.set(`Scanned PDF — OCR page ${p} of ${n}…`));
+          text = o.text;
+          this.readNote.set(`Scanned PDF read with OCR: ${o.pagesRead} of ${o.pages} pages (recognition ${o.meanConfidence}%). OCR can misread digits — check every value.`);
+          scanned = text.replace(/\s/g, '').length < 40;
+        }
+      }
+      if (scanned) {
+        this.error.set('Not enough text could be read from this file, even with OCR (very faint or handwritten?). Please type the values.');
       } else {
         const k = this.kind();
-        const res = k === 'tender' ? parse.parseTenderText(pdf.text) : k === 'guarantee' ? parse.parseGuaranteeText(pdf.text) : parse.parseCertificateText(pdf.text);
+        const res = k === 'tender' ? parse.parseTenderText(text) : k === 'guarantee' ? parse.parseGuaranteeText(text) : parse.parseCertificateText(text);
         this.fileName.set(file.name);
         this.keys.set(Object.keys(res.fields));
         this.picked = Object.fromEntries(Object.keys(res.fields).map((k) => [k, true]));
@@ -143,7 +164,7 @@ export class PdfFill {
         this.found.set(res);
       }
     } catch (err: any) {
-      this.error.set('Could not read this PDF' + (err?.name === 'PasswordException' ? ' — it is password protected.' : '. Is it a valid PDF file?'));
+      this.error.set('Could not read this file' + (err?.name === 'PasswordException' ? ' — it is password protected.' : '. Is it a valid PDF or photo?'));
     }
     this.busy.set(false);
     this.progress.set('');

@@ -57,6 +57,7 @@ export class EgpReaderService {
   private log = new Logger('EgpReader');
   private running: Promise<any> | null = null;
   private pausedUntil = 0;
+  private lastRun: { at: string; planned: number; read: number } | null = null;
 
   constructor(private prisma: PrismaService, private egp: EgpService, private storage: StorageService) {}
 
@@ -82,7 +83,7 @@ export class EgpReaderService {
   /** Start a background batch (no-op if one is already running). Never throws. */
   kick(priorityEgpIds: string[] = []) {
     if (!this.enabled() || this.paused()) return;
-    if (this.running) { if (priorityEgpIds.length) this.pending.push(...priorityEgpIds); return; }
+    if (this.running) { for (const id of priorityEgpIds) if (!this.pending.includes(id)) this.pending.push(id); return; }
     this.running = this.batch(priorityEgpIds)
       .catch((e) => this.log.warn(`auto-read batch failed: ${e?.message}`))
       .finally(() => {
@@ -97,10 +98,22 @@ export class EgpReaderService {
     await this.applyCached();
     const queue = await this.queue(priority);
     let read = 0;
-    for (const egpId of queue.slice(0, Math.max(priority.length, this.perRun()))) {
+    // Task 39: a tender someone opens or tracks while a batch is running jumps the queue (it used to
+    // wait for the whole batch — several minutes — so the tender page looked stuck on "Reading…").
+    const list = queue.slice(0, Math.max(priority.length, this.perRun()));
+    let i = 0;
+    this.lastRun = { at: new Date().toISOString(), planned: list.length, read: 0 };
+    while (i < list.length || this.pending.length) {
+      const asked = this.pending.length > 0;
+      const egpId = asked ? this.pending.shift()! : list[i++];
+      if (asked) {
+        const c = await this.status(egpId);
+        if (c.status === 'ok' || c.status === 'scanned' || c.status === 'nodoc') { await this.applyCached([egpId]); continue; }
+      }
       const r = await this.readOne(egpId);
       if (r.status === 'unavailable') break; // e-GP is down — stop and try again later
       read++;
+      this.lastRun.read = read;
       await this.applyCached([egpId]);
       await sleep(READ_GAP_MS);
     }
@@ -265,6 +278,42 @@ export class EgpReaderService {
     await this.prisma.platformSetting.upsert({ where: { key: KEY + t.egpId }, create: { key: KEY + t.egpId, value }, update: { value } });
     const applied = await this.applyCached([t.egpId]);
     return { shared: true, applied };
+  }
+
+  /** Task 39: Super Admin overview of the automatic reading (Admin Panel card). */
+  async adminStatus(user: any) {
+    if (user?.role !== 'SUPER_ADMIN') return { allowed: false };
+    const now = new Date();
+    const open: any[] = await this.prisma.tender.findMany({ where: { egpId: { not: null }, deadlineDate: { gt: now } }, select: { egpId: true }, distinct: ['egpId'] as any });
+    const ids = new Set(open.map((o) => o.egpId));
+    const counts: Record<string, number> = { ok: 0, scanned: 0, nodoc: 0, failed: 0, unavailable: 0, ocr: 0 };
+    let stored = 0, seen = 0;
+    for (const s of await this.prisma.platformSetting.findMany({ where: { key: { startsWith: KEY } }, select: { key: true, value: true } })) {
+      const id = s.key.slice(KEY.length); if (!ids.has(id)) continue;
+      const v: any = s.value; seen++;
+      counts[v?.status] = (counts[v?.status] ?? 0) + 1;
+      if (v?.ocr) counts.ocr++;
+      if (v?.stored) stored++;
+    }
+    return { allowed: true, enabled: this.enabled(), running: !!this.running, paused: this.paused(), pausedUntil: this.paused() ? new Date(this.pausedUntil).toISOString() : null,
+      perRun: this.perRun(), everyMinutes: 10, open: ids.size, waiting: ids.size - seen, counts, stored, lastRun: this.lastRun };
+  }
+
+  /** Task 39: Super Admin "read now" — optionally give failed documents another chance first. */
+  async adminRun(user: any, retryFailed: boolean) {
+    if (user?.role !== 'SUPER_ADMIN') return { started: false };
+    let reset = 0;
+    if (retryFailed) {
+      for (const s of await this.prisma.platformSetting.findMany({ where: { key: { startsWith: KEY } }, select: { key: true, value: true } })) {
+        const v: any = s.value;
+        if (v?.status !== 'failed' && v?.status !== 'unavailable') continue;
+        await this.prisma.platformSetting.update({ where: { key: s.key }, data: { value: { ...v, attempts: 0, at: new Date(0).toISOString() } } });
+        reset++;
+      }
+    }
+    this.pausedUntil = 0;
+    this.kick();
+    return { started: true, reset };
   }
 
   /** Status for one tender (for the "+ Track" / tender page): read, waiting, scanned, … */

@@ -62,3 +62,25 @@ export async function ocrPdf(
     .replace(/\b(\d{1,3})-(\d{1,3})(\s*(?:millions?|crores?|lakhs?)\b)/gi, '$1.$2$3'); // "10-46 Million" → "10.46 Million"
   return { text, pages: doc.numPages, pagesRead: read, seconds: Math.round((Date.now() - t0) / 1000), meanConfidence: confN ? Math.round(confSum / confN) : 0 };
 }
+
+/** Task 39: OCR a photo / scan image (JPG, PNG, WEBP …) of a certificate, guarantee or notice. */
+export async function ocrImage(file: File): Promise<OcrResult> {
+  const t0 = Date.now();
+  const T: any = await import('tesseract.js');
+  const createWorker = T.createWorker ?? T.default?.createWorker;
+  if (typeof createWorker !== 'function') throw new Error('the OCR library did not load');
+  const worker = await createWorker('eng', 1, { logger: () => {} });
+  try {
+    await worker.setParameters({ preserve_interword_spaces: '1' } as any);
+    const r = await worker.recognize(file);
+    return { text: cleanOcr(r.data.text ?? ''), pages: 1, pagesRead: 1, seconds: Math.round((Date.now() - t0) / 1000), meanConfidence: Math.round(r.data.confidence ?? 0) };
+  } finally { await worker.terminate(); }
+}
+
+/** Same clean-up the PDF OCR applies (kept as a function for images). */
+export function cleanOcr(s: string) {
+  return s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/\bN\s?R\s?s\b/g, 'NRs').replace(/\bRs\s?\./g, 'Rs.')
+    .replace(/(\d)\s*,\s*(\d{2,3})(?=\D)/g, '$1,$2')
+    .replace(/\b(\d{1,3})-(\d{1,3})(\s*(?:millions?|crores?|lakhs?)\b)/gi, '$1.$2$3');
+}

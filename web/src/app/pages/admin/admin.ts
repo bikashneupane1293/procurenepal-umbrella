@@ -122,6 +122,28 @@ import { nptToday } from '../../core/nepal-time';
       <app-wpi-admin (saved)="refresh()" />
       <app-sbd-admin (saved)="refresh()" />
 
+      <!-- Task 39: automatic reading of e-GP bidding documents -->
+      <div class="panel">
+        <h2>📄 e-GP bidding documents — automatic reading</h2>
+        @if (reader(); as rd) {
+          <p class="help">Every {{ rd.everyMinutes }} minutes the server reads up to {{ rd.perRun }} new e-GP bidding documents (open tenders, tracked ones first), keeps a copy for 90 days and saves the requirements and estimate to every workspace. Old tenders are read once. Scanned documents are read with OCR when someone opens them (your OCR is shared with all workspaces).</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Open e-GP tenders</th><th class="num">Read</th><th class="num">Waiting</th><th class="num">Scanned (OCR)</th><th class="num">No document</th><th class="num">Failed</th><th class="num">Copies kept</th><th>Now</th></tr></thead>
+            <tbody><tr>
+              <td>{{ rd.open }}</td><td class="num">{{ rd.counts.ok }}@if (rd.counts.ocr) { <span class="muted"> ({{ rd.counts.ocr }} by OCR)</span> }</td><td class="num">{{ rd.waiting }}</td>
+              <td class="num">{{ rd.counts.scanned }}</td><td class="num">{{ rd.counts.nodoc }}</td><td class="num">{{ (rd.counts.failed ?? 0) + (rd.counts.unavailable ?? 0) }}</td><td class="num">{{ rd.stored }}</td>
+              <td>{{ !rd.enabled ? 'Switched off (EGP_AUTOREAD_DISABLED)' : rd.paused ? 'Paused — e-GP not answering' : rd.running ? 'Reading…' + (rd.lastRun ? ' (' + rd.lastRun.read + ' of ' + rd.lastRun.planned + ')' : '') : 'Idle — next run within 10 min' }}</td>
+            </tr></tbody>
+          </table></div>
+          <div class="actions">
+            <button class="btn light" [disabled]="readerBusy()" (click)="readerRun(false)">▶ Read the next batch now</button>
+            <button class="btn light" [disabled]="readerBusy()" (click)="readerRun(true)">↻ Retry failed documents</button>
+            <button class="btn light" [disabled]="readerBusy()" (click)="loadReader()">Refresh</button>
+          </div>
+          @if (readerMsg()) { <div class="msg info">{{ readerMsg() }}</div> }
+        } @else { <p class="help">Loading…</p> }
+      </div>
+
       <div class="panel">
         <h2>Billing</h2>
         @if (billing(); as b) {
@@ -437,6 +459,7 @@ export class AdminPage {
   }
 
   async refresh() {
+    this.loadReader();
     try {
       const [tenants, stats, billing, plans] = await Promise.all([
         this.data.adminTenants(), this.data.adminStats(), this.data.adminBilling(), this.data.adminPlans(),
@@ -525,6 +548,21 @@ export class AdminPage {
       this.wsMsg.set(`"${tenant.name}" restored — ${r?.usersRestored ?? 0} user(s) can sign in again.`);
       await this.refresh();
     } catch (e: any) { this.wsMsg.set('Could not restore: ' + (e?.error?.message ?? e?.message ?? 'unknown error')); }
+  }
+
+  // Task 39: e-GP automatic reading card
+  reader = signal<any>(null);
+  readerBusy = signal(false);
+  readerMsg = signal('');
+  async loadReader() { try { const r = await this.data.egpReaderAdmin(); this.reader.set(r?.allowed ? r : null); } catch { this.reader.set(null); } }
+  async readerRun(retry: boolean) {
+    this.readerBusy.set(true);
+    try {
+      const r = await this.data.egpReaderAdminRun(retry);
+      this.readerMsg.set(r?.started ? (retry ? `${r.reset} failed document(s) will be tried again — ` : '') + 'reading started in the background.' : 'Could not start.');
+      setTimeout(() => this.loadReader(), 4000);
+    } catch (e: any) { this.readerMsg.set('Could not start: ' + (e?.error?.message ?? e?.message ?? 'unknown error')); }
+    this.readerBusy.set(false);
   }
 
   async toggleActive(tenant: any) {

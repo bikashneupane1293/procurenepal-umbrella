@@ -13,6 +13,7 @@ import { nptToday } from '../../core/nepal-time';
 import { putSigned, fileSize } from '../../core/tender-files';
 import { PdfDocumentHandle } from '../../core/pdf-document';
 import { exportText } from '../../core/pdf-text-layout';
+import { parseCertificateText } from '../../core/pdf-parse';
 
 // The Excel tools are loaded only when needed, so the app stays fast
 const loadExcel = () => import('../../core/excel');
@@ -295,7 +296,8 @@ interface ActivityRow { name: string; unit: string; fiscalYear: string; quantity
                     @if (c.keyActivities?.length) {
                       <table class="mini">
                         @for (a of c.keyActivities; track $index) {
-                          <tr><td>{{ a.name }}</td><td>{{ a.fiscalYear }}</td><td class="num">{{ toNum(a.quantity) | number: '1.0-2' }} {{ a.unit }}</td></tr>
+                          <tr><td>{{ a.name }}</td><td>{{ a.fiscalYear }}</td><td class="num">{{ toNum(a.quantity) | number: '1.0-2' }} {{ a.unit }}</td>
+                            <td class="num muted" [title]="'PPMO SBD EQC 2.4.2(b): quantity ÷ contract period (under 1 year = 1 year)'">{{ annualRate(c, a) }}</td></tr>
                         }
                       </table>
                     } @else if (c.activities?.length) {
@@ -493,6 +495,16 @@ export class CertificatesPage {
   companyName(id: string): string {
     return this.companies().find((c) => c.id === id)?.name ?? '—';
   }
+  /** Task 39: annual production rate of a key activity = its total on this certificate ÷ contract years (min 1). */
+  annualRate(c: any, a: any): string {
+    if (!c.startDate || !c.completionDate) return '';
+    const months = (new Date(c.completionDate).getTime() - new Date(c.startDate).getTime()) / (30.44 * 86400000);
+    if (!(months > 0)) return '';
+    const total = (c.keyActivities ?? []).filter((x: any) => x.name === a.name && x.unit === a.unit).reduce((s: number, x: any) => s + this.toNum(x.quantity), 0);
+    const rate = total / Math.max(1, months / 12);
+    return `≈ ${rate.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${a.unit}/yr`;
+  }
+
   toNum(v: any): number {
     return v == null || v === '' ? 0 : Number(v);
   }
@@ -682,10 +694,35 @@ export class CertificatesPage {
       } catch {
         // not fatal — the file still uploads; it just won't be text-searchable
       }
+      // Task 39: a scanned certificate (no text inside) is read with OCR in this browser (free)
+      if (ocrText.replace(/\s/g, '').length < 200) {
+        try {
+          this.okMsg.set(`🔎 "${file.name}" is a scan — reading it with OCR…`);
+          const { ocrPdf } = await import('../../core/pdf-ocr');
+          ocrText = (await ocrPdf(file, 15)).text.trim();
+        } catch { /* OCR not available here — upload anyway */ }
+      }
       const start = await this.data.startCertificateUpload(c.id, { fileName: file.name, sizeBytes: file.size });
       await putSigned(start.uploadUrl, file, (f) => this.uploadPct.set(Math.round(f * 100)));
       await this.data.completeCertificateUpload(c.id, { ocrText: ocrText || undefined });
-      this.okMsg.set(`⬆ "${file.name}" uploaded to "${c.projectName}".`);
+      // Task 39: read the key activities (and contract dates) from the certificate and store them, so
+      // the qualification check has the annual production rate without typing — only fills what is empty
+      let extra = '';
+      try {
+        const parsed = ocrText ? parseCertificateText(ocrText) : null;
+        const patch: any = {};
+        if (parsed?.activities?.length && !(Array.isArray(c.keyActivities) && c.keyActivities.length)) {
+          patch.keyActivities = parsed.activities.map((a) => ({ name: a.name, unit: a.unit, fiscalYear: c.fiscalYear, quantity: a.quantity }));
+          patch.activities = [...new Set(parsed.activities.map((a) => a.name))];
+        }
+        for (const k of ['startDate', 'completionDate'] as const) if (!c[k] && parsed?.fields?.[k]?.value) patch[k] = parsed.fields[k].value;
+        if (Object.keys(patch).length) {
+          await firstValueFrom(this.data.updateCertificate(c.id, patch));
+          extra = ` Read from it: ${patch.keyActivities?.length ?? 0} key activit${patch.keyActivities?.length === 1 ? 'y' : 'ies'}` +
+            (patch.startDate || patch.completionDate ? ', contract dates' : '') + ' — saved as "to check"; open Edit to verify.';
+        }
+      } catch { /* reading is a help only — the upload itself succeeded */ }
+      this.okMsg.set(`⬆ "${file.name}" uploaded to "${c.projectName}".` + extra);
       this.load();
     } catch (err: any) {
       this.loadError.set('Could not upload the file: ' + (err?.error?.message ?? err?.message ?? 'unknown error'));

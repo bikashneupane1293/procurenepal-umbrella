@@ -40,6 +40,17 @@ export class EgpController {
     return this.reader.shareOcr(u, tenderId, body);
   }
 
+  /** Task 39: Super Admin — automatic reading overview and "read now". */
+  @Get('reader-admin')
+  readerAdmin(@CurrentUser() u: any) {
+    return this.reader.adminStatus(u);
+  }
+
+  @Post('reader-admin/run')
+  readerAdminRun(@CurrentUser() u: any, @Body() body: any) {
+    return this.reader.adminRun(u, !!body?.retryFailed);
+  }
+
   @Post('import')
   import(@CurrentUser() u: any, @Body() body: any) {
     return this.egp.import(u.tenantId, u.userId, String(body?.egp ?? ''));
