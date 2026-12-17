@@ -75,6 +75,9 @@ export class DataService {
 
   // ---------- PPMO Standard Bidding Documents (SBD) reference library ----------
   // Readable by any signed-in user; only adminSaveSbd() is Super Admin only (enforced server-side).
+  // Task 41: resource library (live items for everyone; everything for Super Admin)
+  getResources(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/resources`)); }
+  saveResources(items: any[]): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/resources`, { items })); }
   getSbdList(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/sbd`)); }
   adminSaveSbd(items: any[]): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/sbd`, { items })); }
   adminSetModules(id: string, body: { modules?: string[]; usePlanDefault?: boolean }): Promise<any> { return firstValueFrom(this.http.put<any>(`${API_URL}/admin/tenants/${id}/modules`, body)); }

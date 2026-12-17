@@ -48,6 +48,7 @@ export const MENU: MenuModule[] = [
       { id: 'bolpatra.qualification', label: 'Qualification', route: '/qualification', status: 'built' },
       { id: 'bolpatra.reports', label: 'Reports', route: '/reports', status: 'built', links: ['bolpatra.tenders', 'bolpatra.qualification', 'bolpatra.bid-info'] },
       { id: 'bolpatra.references', label: 'External References (PPMO / NRB)', route: '/references', status: 'built', superAdminOnly: true },
+      { id: 'bolpatra.resources', label: '📚 Resources & Norms', route: '/resources', status: 'built', sameAccessAs: 'bolpatra.tenders', about: 'Norms, rate analysis, district rates, codes and calculators from official sources.' },
       erp('bolpatra.litigation', 'Litigation History', 'Pending and resolved court / arbitration cases, per company — part of the bidder profile.'),
       erp('bolpatra.bidder-profile', 'Bidder Profile', 'One place for a company\'s whole qualification picture — staff, equipment, financials and litigation.', ['hr.employees', 'fleet.vehicles', 'bank.assets', 'bolpatra.litigation']),
     ],
