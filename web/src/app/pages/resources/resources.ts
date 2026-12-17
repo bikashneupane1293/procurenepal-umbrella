@@ -7,14 +7,15 @@ import { DatePipe } from '@angular/common';
 import { DataService, errorText } from '../../core/data.service';
 import { AuthService } from '../../core/auth.service';
 import { UI_STYLES } from '../../core/ui-styles';
+import { NormsLibrary } from './norms-library';
 
 type Res = { id: string; category: string; title: string; link: string; source: string; notes: string; live: boolean };
-const CATEGORIES = ['Norms & rate analysis', 'District rates', 'Codes & standards', 'Procurement law & SBD', 'Tools & calculators', 'Other'];
+const CATEGORIES = ['Norms datasets', 'Norms & rate analysis', 'District rates', 'Codes & standards', 'Procurement law & SBD', 'Tools & calculators', 'Other'];
 
 @Component({
   selector: 'app-resources',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, NormsLibrary],
   template: `
     <div class="bar">
       <div>
@@ -35,6 +36,8 @@ const CATEGORIES = ['Norms & rate analysis', 'District rates', 'Codes & standard
         Open each link to test it, then click <em>Make live</em>. @if (testingCount()) { <a class="link" (click)="allLive()">Make all {{ testingCount() }} live</a> }
         @if (updatedAt()) { <span class="muted"> · saved {{ updatedAt() | date: 'yyyy-MM-dd HH:mm' }} by {{ updatedBy() }}</span> }</div>
     }
+    <!-- Task 42: extracted norms (datasets are resource items in "Norms datasets" pointing at /assets/norms/…) -->
+    <app-norms-library [sources]="normSources()" />
     <div class="filters">
       <input [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Search: e.g. rate analysis, district rate, Kaski, NBC, bridge…" />
       <select [ngModel]="cat()" (ngModelChange)="cat.set($event)"><option value="">All categories</option>@for (c of categories; track c) { <option [value]="c">{{ c }}</option> }</select>
@@ -60,7 +63,7 @@ const CATEGORIES = ['Norms & rate analysis', 'District rates', 'Codes & standard
                 </td></tr>
               } @else {
                 <tr>
-                  <td>@if (r.link) { <a class="link" [href]="r.link" target="_blank" rel="noopener">{{ r.title }} ↗</a> } @else { {{ r.title }} }
+                  <td>@if (r.link && !r.link.startsWith('/assets/')) { <a class="link" [href]="r.link" target="_blank" rel="noopener">{{ r.title }} ↗</a> } @else { {{ r.title }}@if (r.link.startsWith('/assets/')) { <span class="muted"> — open it in the Norms library above</span> } }
                     @if (r.notes) { <div class="help">{{ r.notes }}</div> }</td>
                   <td>{{ r.source }}</td>
                   @if (canEdit()) {
@@ -93,6 +96,7 @@ export class ResourcesPage {
   q = signal(''); cat = signal('');
   editId = signal(''); dirty = signal(false); busy = signal(false);
   msg = signal(''); error = signal('');
+  normSources = computed(() => (this.items() ?? []).filter((r) => r.category === 'Norms datasets' && r.link.startsWith('/assets/norms/')).map((r) => ({ id: r.id, title: r.title, link: r.link, live: r.live })));
   liveCount = computed(() => (this.items() ?? []).filter((r) => r.live).length);
   testingCount = computed(() => (this.items() ?? []).filter((r) => !r.live).length);
   groups = computed(() => {

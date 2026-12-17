@@ -55,7 +55,7 @@ export class ResourcesService implements OnModuleInit {
       const title = String(it?.title ?? '').trim();
       const link = String(it?.link ?? '').trim();
       if (!title) throw new BadRequestException(`Row ${i + 1}: title is required`);
-      if (link && !/^https?:\/\//i.test(link)) throw new BadRequestException(`Row ${i + 1}: the link must start with http:// or https://`);
+      if (link && !/^https?:\/\//i.test(link) && !link.startsWith('/assets/norms/')) throw new BadRequestException(`Row ${i + 1}: the link must start with http:// or https://`);
       return {
         id: String(it?.id ?? '').trim() || `res_${Date.now()}_${i}`,
         category: String(it?.category ?? '').trim() || 'Other',
