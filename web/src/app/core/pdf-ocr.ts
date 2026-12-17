@@ -7,6 +7,20 @@
 import * as pdfjs from 'pdfjs-dist';
 import { ensurePdfWorker } from './pdf-reader';
 
+/** Task 39: the OCR engine files are served from our own site (/assets/ocr — copied from node_modules
+ *  at build time), not from a CDN: some networks and browsers block a worker loaded from another site,
+ *  which made OCR hang. Gives up with a clear message after 2 minutes instead of waiting forever. */
+async function makeWorker(): Promise<any> {
+  const T: any = await import('tesseract.js');
+  const createWorker = T.createWorker ?? T.default?.createWorker;
+  if (typeof createWorker !== 'function') throw new Error('the OCR library did not load');
+  const base = `${location.origin}/assets/ocr`;
+  const start = createWorker('eng', 1, { workerPath: `${base}/worker.min.js`, corePath: `${base}/core`, langPath: `${base}/lang`, gzip: true, workerBlobURL: false, logger: () => {} });
+  let timer: any;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('the OCR engine did not load within 2 minutes (slow or blocked connection) — try again')), 120_000); });
+  try { return await Promise.race([start, timeout]); } finally { clearTimeout(timer); }
+}
+
 export interface OcrResult { text: string; pages: number; pagesRead: number; seconds: number; meanConfidence: number }
 
 /** OCR the first `maxPages` pages (the IFB, BDS and EQC sit in the first ~80 pages of a PPMO SBD). */
@@ -18,11 +32,7 @@ export async function ocrPdf(
 ): Promise<OcrResult> {
   const t0 = Date.now();
   ensurePdfWorker();
-  // tesseract.js is CommonJS: depending on the bundler its functions sit on the module or on .default
-  const T: any = await import('tesseract.js');
-  const createWorker = T.createWorker ?? T.default?.createWorker;
-  if (typeof createWorker !== 'function') throw new Error('the OCR library did not load');
-  const worker = await createWorker('eng', 1, { logger: () => {} });
+  const worker = await makeWorker();
   await worker.setParameters({ preserve_interword_spaces: '1' } as any);
   const data = file instanceof ArrayBuffer ? new Uint8Array(file) : new Uint8Array(await file.arrayBuffer());
   const task = pdfjs.getDocument({ data });
@@ -66,10 +76,7 @@ export async function ocrPdf(
 /** Task 39: OCR a photo / scan image (JPG, PNG, WEBP …) of a certificate, guarantee or notice. */
 export async function ocrImage(file: File): Promise<OcrResult> {
   const t0 = Date.now();
-  const T: any = await import('tesseract.js');
-  const createWorker = T.createWorker ?? T.default?.createWorker;
-  if (typeof createWorker !== 'function') throw new Error('the OCR library did not load');
-  const worker = await createWorker('eng', 1, { logger: () => {} });
+  const worker = await makeWorker();
   try {
     await worker.setParameters({ preserve_interword_spaces: '1' } as any);
     const r = await worker.recognize(file);
