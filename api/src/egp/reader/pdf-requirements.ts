@@ -357,9 +357,79 @@ const UNIT_NORM: [RegExp, string][] = [
 ];
 const normUnit = (u: string) => (UNIT_NORM.find(([re]) => re.test(u.trim()))?.[1] ?? u.trim());
 
+/** Task 37: read the EQC 2.4.2(b) "Construction Experience in Key Activities" cell as a block —
+ *  from "…the following key activities that have been successfully or substantially completed:" (after
+ *  the SBD's own "[list activities …]" instruction, if the entity left it in) to the notes that follow
+ *  ("Under Criterion 2.4.2 (a)…") — and split it into items. Handles the layouts seen in real e-GP
+ *  documents: "a. Reinforced Steel Works : 28.50 MT, per year", "M20 Grade Concrete-1344 Cubic meter per
+ *  Annum", "Production rate at least 181.36 cum … of Asphalt concrete …", "Reinforcement Works 79.00
+ *  Metric Tons per year". */
+function keyActivityBlocks(text: string): string[] {
+  const out: string[] = [];
+  const startRe = /(?:construction experience in key activit|following key activit)[\s\S]{0,900}?substantially\s*(?:\S{0,3}\s*)?completed\s*:?/gi;
+  let m: RegExpExecArray | null;
+  while ((m = startRe.exec(text))) {
+    let rest = text.slice(m.index + m[0].length, m.index + m[0].length + 2500);
+    const stop = rest.search(/\n\s*\S?\s*Under Criterion 2\.4\.2|\n\s*\S?\s*For the rate of production|\n\s*2\.5\s+Sub-?contract|\n\s*Personnel Requirements|\n\s*Section IV\b|\n\s*Form EXP\s*-?\s*2\s*\(b\)\s*:/i);
+    if (stop >= 0) rest = rest.slice(0, stop);
+    rest = rest
+      // drop page headers/footers and OCR junk lines first, so the instruction below is one piece
+      .split('\n').filter((l) => !/^\s*Page\s*\|/.test(l) && !/Procurement of Works \(NCB\)/i.test(l) && !/^\s*[A-Z0-9/.-]{6,}\s*,\s*1S[12]E\s*$/i.test(l) && !/^\s*[a-z]\s*$/.test(l) && /[A-Za-z]{3,}|\d/.test(l))
+      .join('\n')
+      // the SBD's own "[list activities …]" instruction (OCR may lose the closing ']')
+      .replace(/\[list\s+activities[\s\S]*?(?:\]|calculation\s+of\s+annual(?:\s+production\s+rates\.?)?\]?)/i, ' ');
+    if (/\d/.test(rest)) out.push(rest);
+  }
+  return out;
+}
+
+function keyActivityItems(block: string): FoundRequirement[] {
+  const out: FoundRequirement[] = [];
+  const flat = block.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  // split into items: "a." / "b)" / "i." / "•" markers, or a new "Production rate …" sentence
+  const parts = flat.split(/\s(?=(?:[a-h]|i{1,3}|iv|v|\d{1,2})[.)]\s+[A-Z])|\s*[•▪●]\s*|\s(?=Production rate\b)|(?<=[a-z]{3}\.)\s+(?=[A-Z])/);
+  const qtyRe = new RegExp(String.raw`(\d[\d,]*(?:\.\d+)?)\s*${ACT_UNIT}(?![a-z])`, 'i');
+  for (let raw of parts) {
+    raw = raw.trim();
+    if (raw.length < 5) continue;
+    const q = qtyRe.exec(raw);
+    if (!q) continue;
+    const quantity = Number(q[1].replace(/,/g, ''));
+    if (!(quantity > 0)) continue;
+    const unit = normUnit(q[2]);
+    const before = raw.slice(0, q.index), after = raw.slice(q.index + q[0].length);
+    let name = '';
+    const ofName = after.match(/^\s*(?:or\s+[\d,.]+\s*\S+\s+)?of\s+([A-Za-z][^,.;]*?)(?=\s+(?:on|in|over|within|during|per)\s+(?:any|a|one|single|the|last|year|annum)|[,.;]|$)/i);
+    if (/^\s*(?:production rate|minimum|at least)/i.test(before) && ofName) name = ofName[1];
+    else name = before.replace(/^\s*(?:[a-h]|i{1,3}|iv|v|\d{1,2})[.)]\s*/i, '').replace(/\b(?:production rate|at least|minimum)\b/gi, ' ').replace(/\s+of\s*$/i, '');
+    name = name.replace(/[\s:–—-]+$/, '').replace(/^[\s:–—-]+/, '').replace(/\s{2,}/g, ' ').trim();
+    if (!name && ofName) name = ofName[1].trim();
+    if (name.length < 3 || /^(?:NRs?|Rs|Form|Page|ITB|Section|Contract|Value|Amount|Turnover|Capacity)\b/i.test(name)) continue;
+    const per = /per\s+(?:month)/i.test(raw) ? 'month' : 'year';
+    const alt = after.match(/^\s*or\s+([\d,]+(?:\.\d+)?)\s*([A-Za-z.²³0-9]+)/i);
+    const explicit = /per\s+(?:year|annum|month)|annual|any one year|one year/i.test(raw);
+    out.push({
+      kind: 'KEY_ACTIVITY', label: `${name}: ${quantity.toLocaleString('en-IN')} ${unit} per ${per}` + (alt ? ` (or ${alt[1]} ${normUnit(alt[2])})` : ''),
+      data: { name, quantity, unit, period: per, ...(alt ? { alternative: { quantity: Number(alt[1].replace(/,/g, '')), unit: normUnit(alt[2]) } } : {}) },
+      sourceText: clip(raw, 200), confidence: explicit ? 0.8 : 0.6,
+      note: explicit ? undefined : 'No "per year/month" next to the quantity — check the period.',
+    });
+  }
+  return out;
+}
+
 function keyActivities(text: string): FoundRequirement[] {
   const out: FoundRequirement[] = [];
   const seen = new Set<string>();
+  for (const b of keyActivityBlocks(text)) {
+    for (const r of keyActivityItems(b)) {
+      const key = `${String(r.data['name']).toLowerCase()}|${r.data['quantity']}|${r.data['unit']}`;
+      if (seen.has(key)) continue;
+      seen.add(key); out.push(r);
+    }
+  }
+  if (out.length) return out;
+  // fallback: the older free-text scan (documents without the standard table)
   const re = new RegExp(String.raw`([A-Z][A-Za-z0-9\-,&/() ]{2,90}?)\s+(?:of\s+)?(\d[\d,]*(?:\.\d+)?)\s*${ACT_UNIT}\s*(?:(?:per|/|in\s+(?:a|one|any one))\s*(year|annum|month|fiscal year))?`, 'gi');
   for (const w of windows(text, /key activit|construction experience in key|minimum (?:annual )?production rate/i, 2500, 3)) {
     let m: RegExpExecArray | null;

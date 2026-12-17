@@ -26,6 +26,7 @@ import {
 } from './rule-sets';
 import {
   activityMatches,
+  fyLabel,
   fyStart,
   fyStartForDate,
   monthsBetween,
@@ -66,6 +67,7 @@ export interface EngineCertificate {
   completionStatus: string; // in_progress | completed | substantially_completed
   verificationStatus: string; // unverified | verified
   completionDate?: Date | null;
+  startDate?: Date | null; // Task 37: contract start — key-activity production rate over the whole contract period
   activities?: string[];
   keyActivities?: EngineKeyActivity[] | null;
   outstandingAmount?: number | null; // for running contracts (FIN-5)
@@ -437,10 +439,32 @@ export function activityPerYear(
   warnings: Set<string>,
   who: string,
 ) {
+  // Task 37 — PPMO SBD (Works, Revised December 2026) EQC 2.4.2(b) notes:
+  //  • "the rate of production shall be on the basis of the average during the entire contract period";
+  //  • "contract duration less than one year shall be considered one year";
+  //  • "key activities … of different contracts for a particular duration can be added …; the annual
+  //    production rate … can be converted to a monthly production rate during the overlap period".
+  // So every certificate's quantity becomes a MONTHLY rate spread over its contract period (start →
+  // completion, at least 12 months); a certificate without dates keeps the old per-fiscal-year entry
+  // (that FY's quantity over its 12 months). The bidder's annual production rate = the best 12
+  // consecutive months of the summed monthly rates within the look-back window. Same result as before
+  // when only fiscal-year entries exist.
   const perYear: Record<string, number> = {};
-  const sources: { project: string; fiscalYear: string; quantity: number; unverified: boolean }[] = [];
+  const monthly = new Map<number, number>();
+  const sources: { project: string; fiscalYear: string; quantity: number; unverified: boolean; from: number; to: number; ratePerYear: number; basis: string }[] = [];
   const reqUnit = normUnit(req.unit);
+  const lo = fyMonth(ctx.oldestFy), hi = fyMonth(ctx.currentFy + 1) - 1;
+  const add = (from: number, months: number, qty: number) => {
+    const per = qty / months;
+    for (let m = from; m < from + months; m++) {
+      if (m < lo || m > hi) continue;
+      monthly.set(m, (monthly.get(m) ?? 0) + per);
+      const fy = fyLabel(fyOfMonth(m));
+      perYear[fy] = (perYear[fy] ?? 0) + per;
+    }
+  };
   for (const c of certs) {
+    const mine: EngineKeyActivity[] = [];
     for (const a of c.keyActivities ?? []) {
       if (!activityMatches(req.name, a.name)) continue;
       if (normUnit(a.unit) !== reqUnit) {
@@ -449,14 +473,62 @@ export function activityPerYear(
         );
         continue;
       }
-      if (!inWindow(ctx, a.fiscalYear)) continue;
-      const q = Number(a.quantity) || 0;
-      perYear[a.fiscalYear] = (perYear[a.fiscalYear] ?? 0) + q;
-      sources.push({ project: label(c), fiscalYear: a.fiscalYear, quantity: q, unverified: !isVerified(c) });
+      if (!(Number(a.quantity) > 0)) continue;
+      mine.push(a);
+    }
+    if (!mine.length) continue;
+    const start = c.startDate ? new Date(c.startDate) : null;
+    const end = c.completionDate ? new Date(c.completionDate) : !isCompleted(c) ? ctx.asOf : null;
+    if (start && end && end > start) {
+      const total = mine.reduce((s, a) => s + (Number(a.quantity) || 0), 0);
+      const from = dateMonth(start);
+      const months = Math.max(12, Math.round(monthsBetween(start, end)) || 1);
+      if (from + months - 1 < lo) continue; // finished before the look-back window
+      add(from, months, total);
+      sources.push({ project: label(c), fiscalYear: fyLabel(fyStartForDate(start)) + ' → ' + fyLabel(fyStartForDate(end)), quantity: r3(total), unverified: !isVerified(c),
+        from, to: from + months - 1, ratePerYear: r3((total / months) * 12), basis: `average over the contract period (${months} months)` });
+    } else {
+      for (const a of mine) {
+        if (!inWindow(ctx, a.fiscalYear)) continue;
+        const s = fyStart(a.fiscalYear)!;
+        const q = Number(a.quantity) || 0;
+        add(fyMonth(s), 12, q);
+        sources.push({ project: label(c), fiscalYear: a.fiscalYear, quantity: q, unverified: !isVerified(c), from: fyMonth(s), to: fyMonth(s) + 11, ratePerYear: q, basis: 'fiscal-year entry (no contract dates on the certificate)' });
+      }
     }
   }
-  return { perYear, sources };
+  for (const k of Object.keys(perYear)) perYear[k] = Math.round(perYear[k] * 100) / 100;
+  return { perYear, sources, monthly };
 }
+
+/** month index (AD year × 12 + month 0–11) of Shrawan 1 of BS fiscal year `s` (≈ mid-July AD). */
+function fyMonth(s: number) { return (s - 57) * 12 + 6; }
+function fyOfMonth(m: number) { const y = Math.floor(m / 12), mo = m % 12; return mo >= 6 ? y + 57 : y + 56; }
+function dateMonth(d: Date) { const m = d.getUTCFullYear() * 12 + d.getUTCMonth(); return d.getUTCDate() >= 16 ? m + 1 : m; }
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthText = (m: number) => `${MON[m % 12]} ${Math.floor(m / 12)}`;
+
+/** Best 12 consecutive months of a monthly series → the annual production rate actually achieved. */
+export function bestRate(monthly: Map<number, number>): { qty: number; fy: string | null; from: number | null; period: string | null } {
+  if (!monthly.size) return { qty: 0, fy: null, from: null, period: null };
+  const keys = [...monthly.keys()];
+  const min = Math.min(...keys), max = Math.max(...keys);
+  let best = 0, at: number | null = null;
+  for (let s = min - 11; s <= max; s++) {
+    let sum = 0;
+    for (let m = s; m < s + 12; m++) sum += monthly.get(m) ?? 0;
+    if (sum > best + 1e-9) { best = sum; at = s; }
+  }
+  if (at === null) return { qty: 0, fy: null, from: null, period: null };
+  const fy = at % 12 === 6 ? fyLabel(fyOfMonth(at)) : null;
+  return { qty: Math.round(best * 100) / 100, fy, from: at, period: `${monthText(at)} – ${monthText(at + 11)}` + (fy ? ` (FY ${fy})` : '') };
+}
+const mergeMonthly = (list: Map<number, number>[]) => {
+  const out = new Map<number, number>();
+  for (const m of list) for (const [k, v] of m) out.set(k, (out.get(k) ?? 0) + v);
+  return out;
+};
 
 function maxYear(perYear: Record<string, number>): { fy: string | null; qty: number } {
   let fy: string | null = null;
@@ -663,10 +735,10 @@ export function evaluateSingle(
   // 6. KEY ACTIVITIES (quantities — max single FY, no JV share)
   for (const req of ctx.tender.keyActivityReqs ?? []) {
     if (!req?.name || !(req.quantity > 0)) continue;
-    const { perYear, sources } = activityPerYear(ctx, certs, req, warnings, company.name);
-    const best = maxYear(perYear);
+    const { perYear, sources, monthly } = activityPerYear(ctx, certs, req, warnings, company.name);
+    const best = bestRate(monthly);
     const ok = best.qty >= req.quantity;
-    const usedUnverified = sources.some((s) => s.fiscalYear === best.fy && s.unverified);
+    const usedUnverified = best.from !== null && sources.some((s) => s.unverified && s.to >= best.from! && s.from <= best.from! + 11);
     checks.push({
       code: 'KEY_ACTIVITY',
       title: `Key activity: ${req.name}`,
@@ -675,13 +747,14 @@ export function evaluateSingle(
       actual: best.qty,
       unit: req.unit,
       reason: ok
-        ? `${QTY(best.qty)} ${req.unit} done in FY ${best.fy} meets the required ${QTY(req.quantity)} ${req.unit} (single fiscal year).`
-        : best.fy
-          ? `Best fiscal year is ${best.fy} with ${QTY(best.qty)} ${req.unit} — required ${QTY(req.quantity)} ${req.unit} in one fiscal year (short by ${QTY(req.quantity - best.qty)}).`
+        ? `Annual production rate ${QTY(best.qty)} ${req.unit} (best 12 months: ${best.period}) meets the required ${QTY(req.quantity)} ${req.unit} per year.`
+        : best.period
+          ? `Best annual production rate is ${QTY(best.qty)} ${req.unit} (${best.period}) — required ${QTY(req.quantity)} ${req.unit} per year (short by ${QTY(req.quantity - best.qty)}).`
           : `No "${req.name}" (${req.unit}) found in the Key Activities of any certificate in the last ${ctx.criteria.lookbackYears} years.`,
       jvCanHelp: true,
       usesUnverified: usedUnverified,
-      details: { perYear, bestFiscalYear: best.fy, sources, note: 'JV share is not applied to key activities.' },
+      details: { perYear, bestFiscalYear: best.fy, bestPeriod: best.period, sources: sources.map(({ from, to, ...s }) => s),
+        note: 'PPMO SBD EQC 2.4.2(b): production rate = quantity averaged over the whole contract period (under 1 year counts as 1 year); different contracts running at the same time are added month by month; best 12 consecutive months counted. JV share is not applied to key activities.' },
     });
   }
 
@@ -1031,30 +1104,28 @@ export function evaluateJv(
   // Key activities
   for (const req of ctx.tender.keyActivityReqs ?? []) {
     if (!req?.name || !(req.quantity > 0)) continue;
-    const per = calc.map((x) => ({
-      x,
-      ...activityPerYear(ctx, x.certs, req, warnings, x.p.company.name),
-    }));
+    const per = calc.map((x) => {
+      const a = activityPerYear(ctx, x.certs, req, warnings, x.p.company.name);
+      return { x, ...a, best: bestRate(a.monthly) };
+    });
     let ok: boolean;
     let actual: number;
     let reason: string;
     if (c.jvKeyActivityRule === 'ONE_PARTNER') {
-      const bests = per.map((p) => ({ name: p.x.p.company.name, ...maxYear(p.perYear) }));
+      const bests = per.map((p) => ({ name: p.x.p.company.name, ...p.best }));
       const top = bests.reduce((a, b) => (b.qty > a.qty ? b : a), bests[0]);
       actual = top?.qty ?? 0;
       ok = actual >= req.quantity;
       reason = ok
-        ? `${top.name} alone did ${QTY(actual)} ${req.unit} in FY ${top.fy} (required ${QTY(req.quantity)}).`
-        : `No single partner reaches ${QTY(req.quantity)} ${req.unit} in one fiscal year (best: ${top?.name ?? '-'} ${QTY(actual)}).`;
+        ? `${top.name} alone reached ${QTY(actual)} ${req.unit} a year (${top.period}) — required ${QTY(req.quantity)}.`
+        : `No single partner reaches ${QTY(req.quantity)} ${req.unit} a year (best: ${top?.name ?? '-'} ${QTY(actual)}).`;
     } else {
-      const combined: Record<string, number> = {};
-      for (const p of per) for (const [fy, q] of Object.entries(p.perYear)) combined[fy] = (combined[fy] ?? 0) + q;
-      const best = maxYear(combined);
+      const best = bestRate(mergeMonthly(per.map((p) => p.monthly)));
       actual = best.qty;
       ok = actual >= req.quantity;
       reason = ok
-        ? `All partners together did ${QTY(actual)} ${req.unit} in FY ${best.fy} — meets ${QTY(req.quantity)} ${req.unit}.`
-        : `All partners together reach ${QTY(actual)} ${req.unit} at best (FY ${best.fy ?? '-'}) — required ${QTY(req.quantity)} ${req.unit} in one fiscal year.`;
+        ? `All partners together reached ${QTY(actual)} ${req.unit} a year (${best.period}) — meets ${QTY(req.quantity)} ${req.unit}.`
+        : `All partners together reach ${QTY(actual)} ${req.unit} a year at best${best.period ? ` (${best.period})` : ''} — required ${QTY(req.quantity)} ${req.unit} per year.`;
     }
     checks.push({
       code: 'KEY_ACTIVITY',

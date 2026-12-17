@@ -21,6 +21,7 @@ import { PdfViewer } from '../../shared/pdf-viewer';
 // Task 18: documents kept with the tender (file storage) + e-GP refresh
 import { TenderDocuments, OpenedDocument } from '../../shared/tender-documents';
 import { fetchAsFile } from '../../core/tender-files';
+import { ocrPdf } from '../../core/pdf-ocr';
 import { confidenceLabel, lakh } from '../../core/tender-estimate';
 
 const loadReport = () => import('../../core/report');
@@ -83,7 +84,11 @@ interface JvRow { companyId: string; share: number | null; }
         } @else if (ar.status === 'unavailable') {
           <div class="msg info no-print">📄 e-GP (bolpatra.gov.np) isn't answering right now — usually its maintenance window. This tender's bidding document will be read automatically as soon as e-GP is back; nothing to do here.</div>
         } @else if (ar.status === 'scanned') {
-          <div class="msg info no-print">📄 The bidding document on e-GP is a scanned image ({{ ar.pages }} pages) — it can't be read automatically. Use the Bid Document Reader below with the PDF, or type the amounts in.</div>
+          <div class="msg info no-print">📄 The bidding document on e-GP is a scanned image ({{ ar.pages }} pages).
+            @if (ocrRunning()) { Reading it with OCR in your browser — see the progress in the Bid Document Reader below. <a class="link" (click)="stopOcr()">Stop</a> }
+            @else if (ar.docUrl) { <a class="link" (click)="ocrStored()">🔎 Read it with OCR</a> — free, runs in your browser, about {{ ocrMinutes(ar.pages) }} min; the requirements are saved to this tender automatically. }
+            @else { A copy is being saved for OCR reading — the "Read it with OCR" link appears here within the hour. Or use the Bid Document Reader below with the PDF. }
+          </div>
         } @else if (ar.status === 'nodoc') {
           <div class="msg info no-print">📄 e-GP has no bidding document for this tender yet. It will be read automatically once one is published.</div>
         } @else if (ar.status === 'failed') {
@@ -179,7 +184,8 @@ interface JvRow { companyId: string; share: number | null; }
         @if (pdfBusy()) { <div class="msg info" style="margin-top:8px">{{ pdfProgress() || 'Reading the PDF…' }} Large documents can take a little while.</div> }
         @if (pdfNote()) { <div class="msg info" style="margin-top:8px">⚠️ {{ pdfNote() }}</div> }
         @if (pdfError()) { <div class="msg error" style="margin-top:8px">{{ pdfError() }}</div> }
-        @if (pdfScanned()) { <div class="msg error" style="margin-top:8px">This looks like a scanned PDF (no selectable text), so nothing could be read automatically.</div> }
+        @if (pdfScanned()) { <div class="msg error" style="margin-top:8px">This looks like a scanned PDF (no selectable text), and OCR could not read enough text from it. Type the amounts in from the document.</div> }
+        @if (ocrInfo(); as oi) { <div class="msg info" style="margin-top:8px">🔎 Scanned document read with OCR: {{ oi.pagesRead }} of {{ oi.pages }} pages in {{ oi.seconds }} s (average recognition {{ oi.conf }}%). OCR can misread digits — check every amount against the PDF before relying on it.</div> }
 
         @if (suggestions(); as sug) {
           <h3 style="margin-top:16px">Values found in the document</h3>
@@ -684,6 +690,30 @@ export class TenderDetailPage {
   // ---------- Saved tender documents (Task 18) ----------
   private docsPanel = viewChild(TenderDocuments);
   readerFile = signal<File | null>(null);
+  // Task 37: OCR of scanned bidding documents
+  ocrRunning = signal(false);
+  ocrInfo = signal<{ pagesRead: number; pages: number; seconds: number; conf: number } | null>(null);
+  ocrStopFlag = false;
+  private ocrAutoTried = false;
+  stopOcr() { this.ocrStopFlag = true; }
+  ocrMinutes(pages: number | null | undefined) { return Math.max(1, Math.round((Math.min(pages ?? 80, 80) * 2.5) / 60)); }
+  /** Read the stored copy of a scanned e-GP bidding document with OCR, save the rows if this tender has none. */
+  async ocrStored() {
+    const ar = this.autoRead();
+    if (!ar?.docUrl || this.pdfBusy() || this.ocrRunning()) return;
+    this.ocrAutoTried = true;
+    document.getElementById('bid-reader')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    let file: File;
+    try { file = await fetchAsFile(ar.docUrl, (ar.doc || 'bidding-document').replace(/\.pdf$/i, '') + '.pdf'); }
+    catch (e) { this.pdfError.set('Could not open the stored bidding document: ' + errorText(e)); return; }
+    await this.analyzePdf(file, ar.doc || '');
+    const found = (this.reqFound() ?? []).filter((r) => r.use);
+    if (!found.length || !this.ocrInfo()) return;
+    if (!(this.savedReqs() ?? []).length) await this.saveFound();
+    const rows = found.map((r) => ({ kind: r.kind, label: r.label, data: r.data, sourceText: r.sourceText, confidence: r.confidence }));
+    this.data.egpShareOcr(this.id, { rows, pages: this.ocrInfo()!.pages, pagesRead: this.ocrInfo()!.pagesRead, confidence: this.ocrInfo()!.conf }).catch(() => { /* only Super Admin can share */ });
+    this.loadTender();
+  }
   readerDocTitle = signal('');
 
   reloadTender() {
@@ -718,19 +748,31 @@ export class TenderDetailPage {
     this.keyClauses.set(null); this.estimateVat.set(null); this.checklistFromClause21Used.set(false);
     this.checklistTablePage.set(null); this.checklistTableConfidence.set(0);
     this.rawPdfText.set(''); this.showRawText.set(false);
-    this.reqFound.set(null); this.reqSaveMsg.set(''); this.pdfNote.set(''); this.pdfProgress.set('');
+    this.reqFound.set(null); this.reqSaveMsg.set(''); this.pdfNote.set(''); this.pdfProgress.set(''); this.ocrInfo.set(null);
     this.lastPdfFile = file; this.hasPdfFile.set(true);
     if (this.viewerOpen()) this.viewerFile.set(file);
     this.experimentalResult.set(null); this.experimentalTried.set(false); this.experimentalError.set('');
     try {
       // the whole document: Section III (EQC) and the SCC are often past page 80
       const pdf = await readPdfText(file, 600, (p, n) => { if (p % 10 === 0 || p === n) this.pdfProgress.set(`Reading page ${p} of ${n}…`); });
-      const { text, scanned } = pdf;
+      let text = pdf.text;
       pageCount = pdf.pages;
+      // Task 37: a scanned (image-only) PDF is read with OCR (tesseract.js, in the browser, free)
+      let ocr = false;
+      if (pdf.scanned) {
+        this.ocrRunning.set(true); this.ocrStopFlag = false;
+        try {
+          const o = await ocrPdf(file, 80, (p, n) => this.pdfProgress.set(`Scanned document — OCR reading page ${p} of ${n} (about ${Math.max(1, Math.round(((n - p) * 2.5) / 60))} min left)…`), () => this.ocrStopFlag);
+          if (o.text.replace(/\s/g, '').length < 200) { this.pdfScanned.set(true); return pageCount; }
+          text = o.text; ocr = true;
+          this.ocrInfo.set({ pagesRead: o.pagesRead, pages: o.pages, seconds: o.seconds, conf: o.meanConfidence });
+        } catch (e) {
+          this.pdfScanned.set(true); this.pdfError.set('OCR could not run in this browser: ' + errorText(e)); return pageCount;
+        } finally { this.ocrRunning.set(false); }
+      }
       this.rawPdfText.set(text);
-      if (scanned) { this.pdfScanned.set(true); return pageCount; }
-      this.pdfNote.set(pdfReadNote(pdf));
-      this.reqFound.set(extractRequirements(text).map((r) => ({ ...r, use: true, confirmed: false })));
+      if (!ocr) this.pdfNote.set(pdfReadNote(pdf));
+      this.reqFound.set(extractRequirements(text).map((r) => ({ ...r, confidence: ocr ? Math.min(r.confidence, 0.6) : r.confidence, use: true, confirmed: false })));
       const { fields } = parseTenderText(text);
       this.suggestions.set(fields);
       const own = checklistFromClause21(text);
@@ -888,9 +930,9 @@ export class TenderDetailPage {
     if (this.autoReadTimer) { clearTimeout(this.autoReadTimer); this.autoReadTimer = null; }
     if (!t?.egpId) { this.autoRead.set(null); return; }
     // Task 37: already read — just ask for the stored copy's link (status 'ok' shows no banner)
-    if ((t.reqCount ?? 0) > 0) { this.data.egpReadStatus(t.id).subscribe({ next: (s) => this.autoRead.set(s?.docUrl ? s : null), error: () => this.autoRead.set(null) }); return; }
+    if ((t.reqCount ?? 0) > 0) { this.data.egpReadStatus(t.id).subscribe({ next: (s) => this.autoRead.set(s?.docUrl ? { ...s, status: 'ok' } : null), error: () => this.autoRead.set(null) }); return; }
     this.autoReadTries = 0;
-    this.data.egpReadNow(t.id).subscribe({ next: (s) => { this.autoRead.set(s); this.pollAutoRead(); }, error: () => this.autoRead.set(null) });
+    this.data.egpReadNow(t.id).subscribe({ next: (s) => { this.autoRead.set(s); if (s?.status === 'scanned' && s.docUrl && !this.ocrAutoTried) setTimeout(() => this.ocrStored(), 500); this.pollAutoRead(); }, error: () => this.autoRead.set(null) });
   }
   private pollAutoRead() {
     const s = this.autoRead()?.status;
@@ -900,6 +942,7 @@ export class TenderDetailPage {
       this.data.egpReadStatus(this.id).subscribe({
         next: (r) => {
           this.autoRead.set(r.status === 'waiting' ? { ...r, status: 'reading' } : r);
+          if (r.status === 'scanned' && r.docUrl && !this.ocrAutoTried) setTimeout(() => this.ocrStored(), 500);
           if (r.status === 'ok') this.loadTender();
           else this.pollAutoRead();
         },

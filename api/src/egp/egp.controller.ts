@@ -34,6 +34,12 @@ export class EgpController {
     return this.reader.forTender(u.tenantId, tenderId, true);
   }
 
+  /** Task 37: requirement rows read with OCR in the browser (Super Admin → shared with all workspaces). */
+  @Post('read/:tenderId/ocr')
+  shareOcr(@CurrentUser() u: any, @Param('tenderId') tenderId: string, @Body() body: any) {
+    return this.reader.shareOcr(u, tenderId, body);
+  }
+
   @Post('import')
   import(@CurrentUser() u: any, @Body() body: any) {
     return this.egp.import(u.tenantId, u.userId, String(body?.egp ?? ''));

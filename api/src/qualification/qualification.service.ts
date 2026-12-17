@@ -92,6 +92,7 @@ export class QualificationService {
           completionStatus: x.completionStatus,
           verificationStatus: x.verificationStatus,
           completionDate: x.completionDate ? new Date(x.completionDate) : null,
+          startDate: x.startDate ? new Date(x.startDate) : null,
           activities: x.activities ?? [],
           keyActivities: Array.isArray(x.keyActivities)
             ? x.keyActivities.map((a: any) => ({

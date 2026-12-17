@@ -42,6 +42,8 @@ export class DataService {
   staffRemove(userId: string): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/staff/remove/${userId}`, {})); }
   // ---------- Tender requirements (Task 13) ----------
   tenderRequirements(tenderId: string): Promise<any[]> { return firstValueFrom(this.http.get<any[]>(`${API_URL}/tenders/${tenderId}/requirements`)); }
+  /** Task 37: share OCR-read requirement rows of an e-GP tender with every workspace (Super Admin only; others are ignored). */
+  egpShareOcr(tenderId: string, body: any): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/egp/read/${tenderId}/ocr`, body)); }
   saveTenderRequirements(tenderId: string, rows: any[]): Promise<any[]> { return firstValueFrom(this.http.put<any[]>(`${API_URL}/tenders/${tenderId}/requirements`, { rows })); }
   updateTenderRequirement(tenderId: string, id: string, body: any): Promise<any> { return firstValueFrom(this.http.patch<any>(`${API_URL}/tenders/${tenderId}/requirements/${id}`, body)); }
   deleteTenderRequirement(tenderId: string, id: string): Promise<any> { return firstValueFrom(this.http.delete<any>(`${API_URL}/tenders/${tenderId}/requirements/${id}`)); }

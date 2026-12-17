@@ -18,6 +18,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EgpService, EgpDoc } from './egp.service';
 import { StorageService, READ_URL_SECONDS } from '../storage/storage.service';
+import { REQUIREMENT_KINDS } from '../tender/tender-requirements.service';
 import { pdfBytesToText } from './reader/pdf-text';
 import { extractRequirements } from './reader/pdf-requirements';
 
@@ -130,6 +131,7 @@ export class EgpReaderService {
     const due = (id: string) => {
       const c = done.get(id);
       if (!c) return true;
+      if (c.status === 'scanned' && !c.stored && !(c as any).ocr && this.storage.enabled()) return true; // Task 37: keep a copy for OCR
       const age = Date.now() - +new Date(c.at);
       if (c.status === 'unavailable' || (c.status === 'failed' && egpDown(c.error ?? ''))) return age > PAUSE_MS;
       return c.status === 'failed' && c.attempts < MAX_ATTEMPTS && age > RETRY_AFTER_MS;
@@ -242,6 +244,27 @@ export class EgpReaderService {
     }
     if (s.status === 'ok') await this.applyCached([t.egpId]); // a workspace that picked it up after the read
     return s;
+  }
+
+  /** Task 37: requirement rows read with OCR in a Super Admin's browser — shared with every workspace that
+   *  has this e-GP tender (only tenders with no rows yet; rows stay "to check"). Others: saved only to their
+   *  own tender by the web app. */
+  async shareOcr(user: any, tenderId: string, body: any) {
+    if (user?.role !== 'SUPER_ADMIN') return { shared: false };
+    const t: any = await this.prisma.tender.findFirst({ where: { id: tenderId, tenantId: user.tenantId }, select: { egpId: true } });
+    if (!t?.egpId) return { shared: false };
+    const kinds = new Set(REQUIREMENT_KINDS as readonly string[]);
+    const rows = (Array.isArray(body?.rows) ? body.rows : []).slice(0, 60)
+      .filter((r: any) => kinds.has(String(r?.kind)))
+      .map((r: any) => ({ kind: String(r.kind), label: String(r.label ?? '').slice(0, 300), data: r.data ?? {},
+        sourceText: r.sourceText ? String(r.sourceText).slice(0, 1000) : null, confidence: Math.max(0, Math.min(0.6, Number(r.confidence) || 0)) }));
+    if (!rows.length) return { shared: false };
+    const prev = ((await this.prisma.platformSetting.findUnique({ where: { key: KEY + t.egpId } })) as any)?.value ?? {};
+    const value = { ...prev, status: 'ok', at: new Date().toISOString(), attempts: prev.attempts ?? 1, rows, ocr: true,
+      pages: Number(body?.pages) || prev.pages || null, ocrPagesRead: Number(body?.pagesRead) || null, ocrConfidence: Number(body?.confidence) || null };
+    await this.prisma.platformSetting.upsert({ where: { key: KEY + t.egpId }, create: { key: KEY + t.egpId, value }, update: { value } });
+    const applied = await this.applyCached([t.egpId]);
+    return { shared: true, applied };
   }
 
   /** Status for one tender (for the "+ Track" / tender page): read, waiting, scanned, … */

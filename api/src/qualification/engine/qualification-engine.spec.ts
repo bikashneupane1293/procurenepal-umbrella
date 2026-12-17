@@ -581,7 +581,7 @@ describe('verification — annual key-activity quantities', () => {
     const co = company({ certificates: [cert({ keyActivities: [{ name: 'Asphalt concrete', unit: 'm3', fiscalYear: '2081/82', quantity: 750 }] })] });
     const r = evaluateSingle(tender({ keyActivityReqs: [{ name: 'Asphalt concrete', unit: 'm3', quantity: 1000 }] }), co, wpi, NOW);
     const k = check(r, 'KEY_ACTIVITY');
-    expect(k.reason).toBe('Best fiscal year is 2081/82 with 750 m3 — required 1,000 m3 in one fiscal year (short by 250).');
+    expect(k.reason).toBe('Best annual production rate is 750 m3 (Jul 2024 – Jun 2025 (FY 2081/82)) — required 1,000 m3 per year (short by 250).');
   });
 });
 
@@ -647,5 +647,26 @@ describe('verification — JV individually vs combined', () => {
     const minor = company({ annualTurnovers: [{ fiscalYear: '2081/82', amount: 200e6 }] }); // 30%
     expect(evaluateSingle(big, lead, wpi, NOW).suggestedJvRole).toBe('LEAD');
     expect(evaluateSingle(big, minor, wpi, NOW).suggestedJvRole).toBe('PARTNER');
+  });
+});
+
+describe('Task 37 — key activities as PPMO SBD production rate (EQC 2.4.2(b))', () => {
+  const kaT = tender({ keyActivityReqs: [{ name: 'Concrete', unit: 'm3', quantity: 1000 }] });
+  it('averages a dated certificate over its whole contract period', () => {
+    const co = company({ certificates: [cert({ startDate: new Date('2023-07-20'), completionDate: new Date('2025-07-20'), keyActivities: [
+      { name: 'Concrete', unit: 'm3', fiscalYear: '2080/81', quantity: 1800 }, { name: 'Concrete', unit: 'm3', fiscalYear: '2081/82', quantity: 200 }] })] });
+    const k = check(evaluateSingle(kaT, co, wpi, NOW), 'KEY_ACTIVITY');
+    expect(k.actual).toBeCloseTo(1000, 2);
+    expect(k.status).toBe('PASS');
+  });
+  it('a contract shorter than one year counts as one year', () => {
+    const co = company({ certificates: [cert({ startDate: new Date('2024-01-01'), completionDate: new Date('2024-05-01'), keyActivities: [{ name: 'Concrete', unit: 'm3', fiscalYear: '2080/81', quantity: 900 }] })] });
+    expect(check(evaluateSingle(kaT, co, wpi, NOW), 'KEY_ACTIVITY').actual).toBeCloseTo(900, 2);
+  });
+  it('adds overlapping contracts month by month', () => {
+    const co = company({ certificates: [
+      cert({ startDate: new Date('2024-01-01'), completionDate: new Date('2025-01-01'), keyActivities: [{ name: 'Concrete', unit: 'm3', fiscalYear: '2080/81', quantity: 600 }] }),
+      cert({ startDate: new Date('2024-07-01'), completionDate: new Date('2025-07-01'), keyActivities: [{ name: 'Concrete', unit: 'm3', fiscalYear: '2081/82', quantity: 600 }] })] });
+    expect(check(evaluateSingle(kaT, co, wpi, NOW), 'KEY_ACTIVITY').actual).toBeCloseTo(900, 2);
   });
 });

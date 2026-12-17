@@ -3,6 +3,8 @@
 import * as pdfjs from 'pdfjs-dist';
 
 let workerReady = false;
+/** Task 37: also used by the OCR reader (pdf-ocr.ts). */
+export function ensurePdfWorker() { ensureWorker(); }
 function ensureWorker() {
   if (workerReady) return;
   pdfjs.GlobalWorkerOptions.workerPort = new Worker(
