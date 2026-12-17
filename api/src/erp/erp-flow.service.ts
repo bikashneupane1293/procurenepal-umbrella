@@ -235,6 +235,7 @@ export class ErpFlowService {
       case 'portfolio': return this.portfolio(user);
       case 'doc-expiry': return this.docExpiry(user);
       case 'bidder-profile': return this.bidderProfile(user, need('company', 'company'));
+      case 'ssf-statement': return this.ssfStatement(user, need('payroll', 'payroll month'));
       case 'petty-materials': return this.pettyMaterials(user);
       case 'amortization': return this.amortization(user, need('loan', 'loan'));
       case 'finance': return this.finance(user);
@@ -339,6 +340,90 @@ export class ErpFlowService {
       { label: 'Due in 60 days', value: rows.filter((r) => r.days >= 0).length }],
       tables: [{ title: 'Documents', columns: [c('project', 'Project'), c('title', 'Title'), c('type', 'Type'), c('expiry', 'Expiry'), c('days', 'Days left', true)], rows,
         note: 'Only documents with an expiry date entered on Document Management are shown here.' }] };
+  }
+
+  /** Task 37: SBD (Revised December 2026) Section IX Annex-2 — "Integrated Monthly Statement of Workers,
+   *  Remuneration, and Social Security Contributions" [GCC 9A.4 / 39.1], filled from a payroll, with the
+   *  SSF 31% split (ssf.gov.np: employee 10% PF + 1% SST; employer 10% PF + 8.33% gratuity + 1.67%
+   *  medical/accident). Print-ready from the report page (🖨 Print). */
+  private async ssfStatement(user: ErpUser, payrollId: string): Promise<Report> {
+    const t = user.tenantId;
+    const p = await this.rec(user, 'hr.payroll', payrollId);
+    const d = p.data ?? {};
+    const lines: any[] = p.lines ?? [];
+    const emps = new Map<string, any>((await this.erp.raw(t, 'hr.employee')).map((e: any) => [e.id, e]));
+    const company = d.company ? await this.db.company.findFirst({ where: { id: d.company, tenantId: t } }) : null;
+    const project: any = d.project ? await (this.db as any).project.findFirst({ where: { id: d.project, tenantId: t } }) : null;
+    const empPct = num(d.ssfEmployeePct ?? 11), erPct = num(d.ssfEmployerPct ?? 20);
+    const inPeriod = (x: any) => x && (!d.fromDate || x >= d.fromDate) && (!d.toDate || x <= d.toDate);
+    const people = lines.map((l) => ({ l, e: emps.get(l.employee) ?? { data: {} } }));
+    const newly = people.filter(({ e }) => inPeriod(e.data.joinDate)).length;
+    const left = people.filter(({ e }) => e.status === 'LEFT').length;
+    const foreign = people.filter(({ e }) => e.data.foreignWorker);
+    const sum = (f: (x: any) => number) => r2(people.reduce((s, x) => s + f(x), 0));
+    const ssfOf = (l: any) => r2(num(l.ssfEmployee) + num(l.ssfEmployer));
+    const below = lines.filter((l) => String(l.wageCheck ?? '').startsWith('⚠')).length;
+    const rateText = (l: any, e: any) => e.data.type === 'DAILY_WAGE'
+      ? `Rs ${Math.round((num(l.basic) + num(l.allowance)) / 30).toLocaleString('en-IN')} / day`
+      : `Rs ${Math.round(num(l.basic) + num(l.allowance)).toLocaleString('en-IN')} / month`;
+    const dash = '…………………………';
+    const general = [
+      { item: '1. Name of Employer, Contract Identification No., and Site Location', value: project ? [project.client, project.contractNo, project.location].filter(Boolean).join(' · ') || project.name : dash },
+      { item: '2. Name of Contractor (with Registration No. and SSF Employer No.)', value: [company?.name, (company as any)?.registrationNo, d.employerSsfNo ? 'SSF Employer No. ' + d.employerSsfNo : 'SSF Employer No. ' + dash].filter(Boolean).join(' · ') },
+      { item: '    Labor Supplier / Subcontractor, if any (Listing/License No. and SSF Employer No.)', value: d.supplierInfo || 'None' },
+      { item: '3. Reporting Month and Year (Preceding Period)', value: `${d.month ?? ''} (${d.fromDate ?? ''} to ${d.toDate ?? ''})` },
+      { item: '4. Workforce Summary', value: `Total Engaged: ${people.length} ; Newly Engaged: ${newly} ; Separated / Left: ${left}` },
+      { item: '5. Foreign Workers / Experts (if any)', value: foreign.length ? `Number: ${foreign.length} ; Work Permit No.(s): ${foreign.map(({ e }) => e.data.workPermitNo || '—').join(', ')}` : 'Number: 0' },
+      { item: '6. Workplace Incidents and Grievances (during the month)', value: `Accidents: ${num(d.accidents)} ; Insurance Claims: ${num(d.insuranceClaims)} ; Grievances Received: ${num(d.grievances)}` },
+    ];
+    const details = people.map(({ l, e }, i) => ({
+      sn: i + 1,
+      ids: [e.data.workerRegNo, e.data.ssfNo ? 'SSF ' + e.data.ssfNo : 'SSF —'].filter(Boolean).join(' / '),
+      name: e.data.name ?? '', gender: e.data.gender ?? '',
+      category: [e.data.workerCategory ? 'Cat. ' + e.data.workerCategory : '', e.data.designation ?? ''].filter(Boolean).join(' · '),
+      supplier: e.data.labourSupplier ?? '', days: l.days ?? 30, rate: rateText(l, e),
+      bank: `Rs ${num(l.net).toLocaleString('en-IN')}${l.payDate ? ' · ' + l.payDate : ''}${e.data.bankAccount ? ' · A/c ' + e.data.bankAccount : ''}`,
+      ssf: ssfOf(l), _tone: String(l.wageCheck ?? '').startsWith('⚠') ? 'warn' : '',
+    }));
+    details.push({ sn: 'Total' as any, ids: '', name: `${people.length} worker(s)`, gender: '', category: '', supplier: '', days: sum(({ l }) => num(l.days ?? 30)), rate: '',
+      bank: `Rs ${sum(({ l }) => num(l.net)).toLocaleString('en-IN')}`, ssf: sum(({ l }) => ssfOf(l)), _total: true } as any);
+    const part = (base: number, pct: number, share: number, of: number) => r2(base * pct / 100 * share / of);
+    const split = people.map(({ l, e }) => {
+      const b = num(l.earnedBasic ?? l.basic);
+      const row: any = { name: e.data.name ?? '', ssfNo: e.data.ssfNo ?? '—', basic: b,
+        ePf: part(b, empPct, 10, 11), eSst: part(b, empPct, 1, 11), eTot: num(l.ssfEmployee),
+        rPf: part(b, erPct, 10, 20), rGr: part(b, erPct, 8.33, 20), rAdd: part(b, erPct, 1.67, 20), rTot: num(l.ssfEmployer) };
+      row.total = r2(row.eTot + row.rTot);
+      return row;
+    });
+    const tot: any = { name: 'Total', ssfNo: '', _total: true };
+    for (const k of ['basic', 'ePf', 'eSst', 'eTot', 'rPf', 'rGr', 'rAdd', 'rTot', 'total']) tot[k] = r2(split.reduce((s, r) => s + num(r[k]), 0));
+    split.push(tot);
+    const eTot = sum(({ l }) => num(l.ssfEmployee)), rTot = sum(({ l }) => num(l.ssfEmployer));
+    return {
+      title: `Annex-2: Integrated Monthly Statement of Workers, Remuneration, and Social Security Contributions — ${d.month ?? ''}`,
+      note: '[GCC 9A.4 and GCC 39.1 — PPMO SBD for Works, Revised December 2026] Submit with each running bill, with the bank statements and SSF deposit vouchers. Calculated from this payroll; check names, IDs and dates before signing.',
+      cards: [
+        { label: 'Workers', value: people.length, hint: `${newly} new · ${left} left` },
+        { label: 'Paid to bank accounts', value: money(sum(({ l }) => num(l.net))) },
+        { label: `SSF from workers (${empPct}%)`, value: money(eTot) },
+        { label: `SSF from employer (${erPct}%)`, value: money(rTot) },
+        { label: 'SSF to deposit', value: money(r2(eTot + rTot)), hint: `${r2(empPct + erPct)}% of basic salary earned` },
+        { label: 'Below GoN minimum', value: below, tone: below ? 'warn' : '', hint: below ? 'see the Minimum wage check column in the payroll' : 'all lines meet the minimum' },
+      ],
+      tables: [
+        { title: '(a) General Information', columns: [c('item', 'Item'), c('value', 'Details')], rows: general },
+        { title: '(b) Worker and Personnel Details', columns: [c('sn', 'SN.'), c('ids', 'Worker ID No. & SSF ID'), c('name', 'Full Name'), c('gender', 'Gender'), c('category', 'Category (1–7) & Position / Trade'), c('supplier', 'Labor Supplier / Subcontractor (if any)'), c('days', 'Days Worked / Period', true), c('rate', 'Remuneration Rate (Daily / Monthly)'), c('bank', 'Bank Payment Amount (NRs.) & Date'), c('ssf', 'SSF Contribution Deposited (NRs.)', true)], rows: details,
+          note: 'Fill Worker ID, gender, category (1–7), supplier, bank account and SSF no. once in Employee User Setup — they are reused every month. Set the bank payment date on each payroll line.' },
+        { title: 'SSF contribution breakdown (31% of basic salary earned)', columns: [c('name', 'Name'), c('ssfNo', 'SSF no.'), c('basic', 'Basic earned', true), c('ePf', 'Worker: provident fund 10%', true), c('eSst', 'Worker: social security tax 1%', true), c('eTot', 'Worker total 11%', true), c('rPf', 'Employer: provident fund 10%', true), c('rGr', 'Employer: gratuity 8.33%', true), c('rAdd', 'Employer: medical / accident 1.67%', true), c('rTot', 'Employer total 20%', true), c('total', 'Total to SSF 31%', true)], rows: split,
+          note: 'Rates per the Social Security Fund (ssf.gov.np). Worker 11% is deducted from pay; employer 20% is paid on top. Deposit the total to SSF and keep the deposit voucher.' },
+        { title: '(c) Self-Declaration', columns: [c('text', '')], rows: [
+          { text: 'I/We hereby declare that the information stated above is true, complete, and accurate. All workers, employees, and other personnel engaged in the Works—from daily-wage workers to senior technical and managerial personnel—have been paid remuneration through their respective bank accounts at rates not less than the minimum remuneration determined by the Government of Nepal in accordance with prevailing law (or the higher full rate specified in the approved cost estimate or Contract, where applicable); no amount has been demanded back, recovered in cash, or clawed back from any worker through any informal arrangement or otherwise; and the prescribed Social Security Fund contributions have been duly deposited.' },
+          { text: 'Authorized Representative of the Contractor —  Name: ' + dash + '   Designation: ' + dash },
+          { text: 'Signature: ' + dash + '   Official Seal / Stamp: ' + dash + '   Date: ' + dash },
+        ], note: 'Note: Attach copies of the corresponding bank statement(s) / transfer vouchers evidencing payment of remuneration to workers\' bank accounts and Social Security Fund contribution deposit receipts/vouchers for the preceding period in accordance with GCC 39.1.' },
+      ],
+    };
   }
 
   private async bidderProfile(user: ErpUser, companyId: string): Promise<Report> {

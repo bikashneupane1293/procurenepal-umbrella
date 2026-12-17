@@ -280,6 +280,9 @@ const CHECKLIST: { key: string; label: string; re: RegExp }[] = [
   { key: 'registration', label: 'Firm / company registration certificate', re: /\b(firm|company) registration\b|\bregistration certificate\b/i },
   { key: 'panVat', label: 'PAN / VAT registration', re: /\bPAN\b.{0,15}\bVAT\b|\bVAT registration\b|\bpermanent account number\b/i },
   { key: 'taxClearance', label: 'Tax clearance certificate', re: /\btax clearance\b/i },
+  // Task 37 — PPMO SBD Revised December 2026: EQC 2.1.5/2.1.7/2.6 "SSF Enrollment" (Form ELI-1 "Employer SSF No.")
+  { key: 'ssfEnrollment', label: 'SSF enrollment — Employer SSF No. (Form ELI-1; each JV partner)', re: /\bSSF\b|\bsocial security fund\b/i },
+  { key: 'ssfAnnex2', label: 'Monthly worker / SSF statement with each running bill (Annex-2) — Payroll Setup → SSF monthly statement', re: /\bAnnex[- ]?2\b.{0,80}\b(social security|workers)\b|\bintegrated monthly statement\b/i },
   { key: 'jvAgreement', label: 'Joint venture agreement (if a JV)', re: /\bjoint venture agreement\b|\bJV agreement\b/i },
   { key: 'experience', label: 'Experience / completion certificates of similar work', re: /\bcompletion certificate\b|\bexperience certificate\b|\bsimilar (nature|contract|work)\b/i },
   { key: 'financials', label: 'Audited financial statements / balance sheet', re: /\baudited (financial|balance)\b|\bbalance sheet\b|\bfinancial statement/i },

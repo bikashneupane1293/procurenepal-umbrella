@@ -428,10 +428,20 @@ export class ErpService {
     }
     if (key === 'hr.payroll') {
       if (d.toDate < d.fromDate) throw new BadRequestException('Period "to" is before "from"');
+      // Task 37: pro-rata for days paid (SBD GCC — daily-wage workers' SSF pro-rata for the days worked);
+      // 30 days (the default) = the full month, exactly as before. Minimum remuneration check per line.
+      const minBasic = d.minBasic == null ? 12170 : num(d.minBasic), minTotal = d.minTotal == null ? 19550 : num(d.minTotal);
       for (const l of m.lines ?? []) {
-        l.ssfEmployee = r2(num(l.basic) * num(d.ssfEmployeePct) / 100);
-        l.ssfEmployer = r2(num(l.basic) * num(d.ssfEmployerPct) / 100);
-        l.net = r2(num(l.basic) + num(l.allowance) + num(l.otherAllowance) - l.ssfEmployee - num(l.tax) - num(l.deduction));
+        const days = l.days == null || l.days === '' ? 30 : Math.max(0, num(l.days));
+        const f = days >= 30 ? 1 : days / 30;
+        l.earnedBasic = r2(num(l.basic) * f);
+        l.ssfEmployee = r2(l.earnedBasic * num(d.ssfEmployeePct) / 100);
+        l.ssfEmployer = r2(l.earnedBasic * num(d.ssfEmployerPct) / 100);
+        l.net = r2(l.earnedBasic + num(l.allowance) * f + num(l.otherAllowance) - l.ssfEmployee - num(l.tax) - num(l.deduction));
+        const short: string[] = [];
+        if (minBasic > 0 && num(l.basic) < minBasic) short.push(`basic below Rs ${minBasic.toLocaleString('en-IN')}`);
+        if (minTotal > 0 && num(l.basic) + num(l.allowance) < minTotal) short.push(`basic + allowance below Rs ${minTotal.toLocaleString('en-IN')}`);
+        l.wageCheck = short.length ? '⚠ ' + short.join('; ') + ' (monthly rate)' : 'OK';
       }
       d.totalNet = r2((m.lines ?? []).reduce((s, l) => s + l.net, 0));
       d.totalSsf = r2((m.lines ?? []).reduce((s, l) => s + l.ssfEmployee + l.ssfEmployer, 0));

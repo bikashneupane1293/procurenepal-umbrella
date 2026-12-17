@@ -17,17 +17,28 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EgpService, EgpDoc } from './egp.service';
+import { StorageService, READ_URL_SECONDS } from '../storage/storage.service';
 import { pdfBytesToText } from './reader/pdf-text';
 import { extractRequirements } from './reader/pdf-requirements';
 
 const KEY = 'egp-read:';
+/** Task 37: every bidding document read is also kept in Cloudflare R2, one folder per e-GP tender:
+ *  egp-docs/<egp id>/<file>.pdf. ONLY this prefix gets the 90-day auto-delete lifecycle rule in the
+ *  R2 dashboard — customers' own uploads live under other prefixes and are never touched. */
+export const DOC_PREFIX = 'egp-docs/';
+const KEEP_DAYS = 90;
 const READ_GAP_MS = 6000;
 const PAUSE_MS = 30 * 60_000; // Task 36: e-GP down (maintenance / 5xx) → wait, then try again
 const MAX_READ_BYTES = 25 * 1024 * 1024;
 const RETRY_AFTER_MS = 2 * 86_400_000;
 const MAX_ATTEMPTS = 3;
 
-type Cached = { status: 'ok' | 'scanned' | 'nodoc' | 'failed' | 'unavailable'; at: string; attempts: number; doc?: string; pages?: number; rows?: any[]; error?: string };
+type Cached = { status: 'ok' | 'scanned' | 'nodoc' | 'failed' | 'unavailable'; at: string; attempts: number; doc?: string; pages?: number; rows?: any[]; error?: string;
+  stored?: string; storedAt?: string; bytes?: number };
+
+/** e-GP file title → a safe object name. */
+export const docKey = (egpId: string, title: string) =>
+  DOC_PREFIX + egpId + '/' + (String(title || 'bidding-document').replace(/\.pdf$/i, '').replace(/[^A-Za-z0-9 _.-]+/g, '-').replace(/\s+/g, '_').replace(/-+/g, '-').slice(0, 90) || 'bidding-document') + '.pdf';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** e-GP itself not answering (maintenance page, 5xx, network) — not a problem with the document. */
@@ -46,7 +57,22 @@ export class EgpReaderService {
   private running: Promise<any> | null = null;
   private pausedUntil = 0;
 
-  constructor(private prisma: PrismaService, private egp: EgpService) {}
+  constructor(private prisma: PrismaService, private egp: EgpService, private storage: StorageService) {}
+
+  /** The stored copy, if we have one younger than 90 days (the lifecycle rule removes older ones). */
+  private storedFresh(c?: Cached | null) {
+    return !!(c?.stored && c.storedAt && Date.now() - +new Date(c.storedAt) < (KEEP_DAYS - 1) * 86_400_000 && this.storage.enabled());
+  }
+
+  /** Bytes of the stored copy (no e-GP call), or null. */
+  private async fromStore(c: Cached): Promise<Buffer | null> {
+    try {
+      const r = await fetch(this.storage.signedUrl('GET', c.stored!, 120));
+      if (!r.ok) return null;
+      const b = Buffer.from(await r.arrayBuffer());
+      return b.subarray(0, 5).toString('latin1') === '%PDF-' ? b : null;
+    } catch { return null; }
+  }
 
   enabled() { return process.env.EGP_AUTOREAD_DISABLED !== 'true' && !process.env.JEST_WORKER_ID; }
   perRun() { const n = Number(process.env.EGP_AUTOREAD_PER_RUN); return Number.isFinite(n) && n >= 0 ? Math.min(n, 200) : 20; }
@@ -130,17 +156,27 @@ export class EgpReaderService {
       } else if (doc.sizeBytes && doc.sizeBytes > MAX_READ_BYTES) {
         result = { status: 'failed', at: new Date().toISOString(), attempts: MAX_ATTEMPTS, doc: doc.title, error: 'document too large to read automatically' };
       } else {
-        const { bytes } = await this.egp.downloadDoc(doc, MAX_READ_BYTES);
+        // Task 37: read from our own stored copy when we have one; otherwise download from e-GP once and keep it
+        let bytes: Buffer | null = this.storedFresh(prev) ? await this.fromStore(prev!) : null;
+        let stored: Pick<Cached, 'stored' | 'storedAt' | 'bytes'> = bytes ? { stored: prev!.stored, storedAt: prev!.storedAt, bytes: bytes.length } : {};
+        if (!bytes) {
+          bytes = (await this.egp.downloadDoc(doc, MAX_READ_BYTES)).bytes;
+          if (this.storage.enabled()) {
+            const key = docKey(egpId, doc.title);
+            try { await this.storage.put(key, bytes); stored = { stored: key, storedAt: new Date().toISOString(), bytes: bytes.length }; }
+            catch (e: any) { this.log.warn(`could not keep ${key} in storage: ${e?.message}`); }
+          }
+        }
         const pdf = await pdfBytesToText(new Uint8Array(bytes), 300);
         if (pdf.scanned) {
-          result = { status: 'scanned', at: new Date().toISOString(), attempts, doc: doc.title, pages: pdf.pages };
+          result = { status: 'scanned', at: new Date().toISOString(), attempts, doc: doc.title, pages: pdf.pages, ...stored };
         } else {
           const rows = extractRequirements(pdf.text).map((r: any) => ({
             kind: r.kind, label: String(r.label).slice(0, 300), data: r.data,
             sourceText: r.sourceText ? String(r.sourceText).slice(0, 1000) : null,
             confidence: Math.max(0, Math.min(1, Number(r.confidence) || 0)),
           }));
-          result = { status: 'ok', at: new Date().toISOString(), attempts, doc: doc.title, pages: pdf.pages, rows };
+          result = { status: 'ok', at: new Date().toISOString(), attempts, doc: doc.title, pages: pdf.pages, rows, ...stored };
         }
       }
     } catch (err: any) {
@@ -211,6 +247,12 @@ export class EgpReaderService {
   /** Status for one tender (for the "+ Track" / tender page): read, waiting, scanned, … */
   async status(egpId: string) {
     const c = ((await this.prisma.platformSetting.findUnique({ where: { key: KEY + egpId } })) as any)?.value as Cached | undefined;
-    return c ? { status: c.status, at: c.at, doc: c.doc ?? null, pages: c.pages ?? null, error: c.error ?? null, found: c.rows?.length ?? 0 } : { status: 'waiting' };
+    if (!c) return { status: 'waiting' };
+    let docUrl: string | null = null;
+    if (this.storedFresh(c)) {
+      try { docUrl = this.storage.signedUrl('GET', c.stored!, READ_URL_SECONDS, { inlineAs: (c.doc || 'bidding-document').replace(/\.pdf$/i, '') + '.pdf' }); } catch { /* storage off */ }
+    }
+    return { status: c.status, at: c.at, doc: c.doc ?? null, pages: c.pages ?? null, error: c.error ?? null, found: c.rows?.length ?? 0,
+      docUrl, storedAt: c.storedAt ?? null, keepUntil: c.storedAt ? new Date(+new Date(c.storedAt) + KEEP_DAYS * 86_400_000).toISOString().slice(0, 10) : null };
   }
 }

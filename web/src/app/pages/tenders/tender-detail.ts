@@ -90,6 +90,9 @@ interface JvRow { companyId: string; share: number | null; }
           <div class="msg error no-print">📄 The bidding document couldn't be read automatically: {{ ar.error }}. <a class="link" (click)="watchAutoReadAgain()">Try again</a></div>
         }
       }
+      @if (autoRead()?.docUrl) {
+        <div class="help no-print">📁 Bidding document kept for you: <a class="link" [href]="autoRead()!.docUrl" target="_blank" rel="noopener">{{ autoRead()!.doc || 'Open the PDF' }}</a> · stored copy, no e-GP needed · kept until {{ autoRead()!.keepUntil }}</div>
+      }
       @if (fromCache()) { <div class="help no-print">Showing the saved copy — updating from the server…</div> }
 
       <!-- Task 34 (Dec 16): ESTIMATED / ASSUMED amount with its working, one row per PPMO rule. -->
@@ -878,12 +881,14 @@ export class TenderDetailPage {
   // Task 35: an e-GP tender with nothing read yet asks the server to read its bidding document now,
   // then checks back every 15 s (up to ~5 min) and reloads the tender once the read is done.
   fromCache = signal(false);
-  autoRead = signal<{ status: string; doc?: string | null; pages?: number | null; found?: number; error?: string | null } | null>(null);
+  autoRead = signal<{ status: string; doc?: string | null; pages?: number | null; found?: number; error?: string | null; docUrl?: string | null; keepUntil?: string | null } | null>(null);
   private autoReadTimer: any = null;
   private autoReadTries = 0;
   private watchAutoRead(t: any) {
     if (this.autoReadTimer) { clearTimeout(this.autoReadTimer); this.autoReadTimer = null; }
-    if (!t?.egpId || (t.reqCount ?? 0) > 0) { this.autoRead.set(null); return; }
+    if (!t?.egpId) { this.autoRead.set(null); return; }
+    // Task 37: already read — just ask for the stored copy's link (status 'ok' shows no banner)
+    if ((t.reqCount ?? 0) > 0) { this.data.egpReadStatus(t.id).subscribe({ next: (s) => this.autoRead.set(s?.docUrl ? s : null), error: () => this.autoRead.set(null) }); return; }
     this.autoReadTries = 0;
     this.data.egpReadNow(t.id).subscribe({ next: (s) => { this.autoRead.set(s); this.pollAutoRead(); }, error: () => this.autoRead.set(null) });
   }

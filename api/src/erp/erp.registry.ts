@@ -176,14 +176,24 @@ export const ENTITIES: EntityDef[] = [
     f('name', 'Full name', 'text', R), f('code', 'Employee code', 'text', L), f('company', 'Company', 'ref', { ref: 'company', list: true }), f('designation', 'Designation', 'text', L),
     f('department', 'Department'), f('type', 'Type', 'select', { options: ['PERMANENT', 'CONTRACT', 'DAILY_WAGE'], def: 'PERMANENT', list: true }), f('project', 'Project (posting)', 'ref', { ref: 'project' }),
     f('joinDate', 'Joining date', 'date'), f('phone', 'Phone', 'text', L), f('email', 'Email', 'email'), f('address', 'Address'), f('panNo', 'PAN no.'), f('ssfNo', 'SSF no.'),
+    // Task 37 — SBD (Revised December 2026) Annex-2 needs these for the monthly worker / SSF statement
+    f('gender', 'Gender', 'select', { options: ['MALE', 'FEMALE', 'OTHER'] }), f('workerCategory', 'Worker category (1–7, SBD Annex-2)', 'select', { options: ['1', '2', '3', '4', '5', '6', '7'] }),
+    f('workerRegNo', 'Worker ID no. (local level / labour system registration)'), f('labourSupplier', 'Labour supplier / subcontractor (if any)'),
+    f('foreignWorker', 'Foreign worker / expert', 'bool'), f('workPermitNo', 'Work permit no. (foreign worker)'),
     f('bankName', 'Salary bank'), f('bankAccount', 'Bank account no.'), f('basicSalary', 'Basic salary per month (NPR)', 'money', L), f('allowance', 'Fixed allowance per month (NPR)', 'money'), notes] },
   { key: 'hr.payroll', title: 'Payroll', one: 'payroll', series: 'PAY', labelField: 'month', statuses: ['DRAFT', 'APPROVED', 'PAID'],
-    help: 'Click "Calculate" to fill the sheet from active employees. SSF percentages are your settings (defaults 11% employee + 20% employer of basic salary — confirm with your SSF registration). Income tax (TDS) is typed in by your accountant; it is not calculated.',
+    help: 'Click "Calculate" to fill the sheet from active employees. SSF = 31% of basic salary earned (11% deducted from the worker: 10% provident fund + 1% social security tax; 20% paid by the employer: 10% provident fund + 8.33% gratuity + 1.67% medical/accident insurance — Social Security Fund, ssf.gov.np). Days paid below 30 pro-rate the pay and SSF (SBD GCC: daily-wage workers pro-rata). Each line is checked against the GoN minimum remuneration. Income tax (TDS) is typed in by your accountant. Open the "SSF monthly statement" tab for the print-ready SBD Annex-2 statement.',
     fields: [f('month', 'Salary month (e.g. 2083-08)', 'text', R), f('company', 'Company', 'ref', { ref: 'company', list: true }), f('fromDate', 'Period from', 'date', { req: true }), f('toDate', 'Period to', 'date', { req: true }),
-      f('ssfEmployeePct', 'SSF — employee %', 'number', { def: 11, max: 100 }), f('ssfEmployerPct', 'SSF — employer %', 'number', { def: 20, max: 100 }), f('payBank', 'Paid from bank', 'ref', { ref: 'bank' }), notes],
+      f('ssfEmployeePct', 'SSF — employee %', 'number', { def: 11, max: 100 }), f('ssfEmployerPct', 'SSF — employer %', 'number', { def: 20, max: 100 }), f('payBank', 'Paid from bank', 'ref', { ref: 'bank' }),
+      f('project', 'Contract / project (for the SBD statement)', 'ref', { ref: 'project' }), f('employerSsfNo', 'Contractor SSF employer no.'), f('supplierInfo', 'Labour supplier / subcontractor (listing no. + SSF employer no.)'),
+      f('minBasic', 'GoN minimum basic salary / month', 'money', { def: 12170, help: 'Minimum remuneration notice effective 1 Shrawan 2082: basic Rs 12,170 + dearness Rs 7,380 = Rs 19,550 a month (Rs 754 a day). Change here when GoN revises it.' }),
+      f('minTotal', 'GoN minimum total remuneration / month', 'money', { def: 19550 }),
+      f('accidents', 'Accidents this month', 'number'), f('insuranceClaims', 'Insurance claims this month', 'number'), f('grievances', 'Grievances received this month', 'number'), notes],
     lines: { title: 'Salary sheet', required: false, cols: [f('employee', 'Employee', 'ref', { ref: 'hr.employee', req: true }), f('days', 'Days paid', 'number', { def: 30 }),
       f('basic', 'Basic', 'money'), f('allowance', 'Allowance', 'money'), f('otherAllowance', 'Field allowances', 'money'), f('tax', 'Income tax (TDS)', 'money'), f('deduction', 'Advance / deduction', 'money'),
-      f('ssfEmployee', 'SSF employee', 'money', { calc: true }), f('ssfEmployer', 'SSF employer', 'money', { calc: true }), f('net', 'Net pay', 'money', { calc: true })] },
+      f('payDate', 'Bank payment date', 'date'),
+      f('earnedBasic', 'Basic earned', 'money', { calc: true }), f('ssfEmployee', 'SSF employee', 'money', { calc: true }), f('ssfEmployer', 'SSF employer', 'money', { calc: true }), f('net', 'Net pay', 'money', { calc: true }),
+      f('wageCheck', 'Minimum wage check', 'text', { calc: true })] },
     actions: [{ key: 'payroll-calc', label: '⟳ Calculate from employees', when: ['DRAFT'] }] },
 
   // ------------------------------------------------------------ Project Management
@@ -336,7 +346,7 @@ export const MENUS: MenuDef[] = [
   { id: 'fleet.earnings', title: 'Vehicle-wise Earning and Expense', about: 'Income and cost per vehicle from logs, trips, maintenance, renewals and allowances.', tabs: [P('fleet-earnings', 'Earning and expense', range), E('fleet.txn')] },
   { id: 'fleet.allowance', title: 'Allowance Setup and Management', about: 'Driver / operator allowances; unpaid ones are picked up by payroll.', tabs: [E('fleet.allowance')] },
   { id: 'hr.employees', title: 'Employee User Setup', about: 'Employee records with salary and bank details.', tabs: [E('hr.employee')] },
-  { id: 'hr.payroll', title: 'Payroll Setup', about: 'Monthly salary sheet with SSF and bank payment list.', tabs: [E('hr.payroll')] },
+  { id: 'hr.payroll', title: 'Payroll Setup', about: 'Monthly salary sheet with SSF and bank payment list, and the SBD Annex-2 monthly worker / SSF statement for running bills.', tabs: [E('hr.payroll'), P('ssf-statement', 'SSF monthly statement (SBD Annex-2)', [{ k: 'payroll', label: 'Payroll month', ref: 'hr.payroll', req: true }])] },
   // the Project Information page (/projects) — its Insurance tab uses this register; same id so page-level access matches
   { id: 'project.info', title: 'Project Information', about: 'Contract data, BOQ, bank guarantees and insurance policies per project.', tabs: [E('project.insurance')] },
   { id: 'project.documents', title: 'Document Management', about: 'Contract, drawings, approvals and correspondence per project.', tabs: [E('project.document'), P('doc-expiry', 'Expiring documents')] },
@@ -373,6 +383,7 @@ export const REPORT_MODULE: Record<string, string> = {
   'material-plan': 'project', scurve: 'project', progress: 'project', portfolio: 'project', 'petty-materials': 'project', 'doc-expiry': 'project',
   amortization: 'bank', finance: 'bank', 'bank-loan': 'bank',
   'bidder-profile': 'bolpatra',
+  'ssf-statement': 'hr',
 };
 /** documents that move stock */
 export const STOCK_ENTITIES = ['proc.grn', 'proc.transfer', 'proc.dispatch', 'proc.return', 'project.petty-issue'];
