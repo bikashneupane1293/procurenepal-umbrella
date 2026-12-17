@@ -6,14 +6,14 @@ import { extractRequirements } from './pdf-requirements';
 
 export interface Found<T = any> { value: T; line: string; }
 export type Suggestions = Record<string, Found>;
-export interface FoundActivity { name: string; unit: string; quantity: number; line: string; }
+export interface FoundActivity { name: string; unit: string; quantity: number; line: string; fiscalYear?: string; }
 
 // ---------------------------------------------------------------- numbers & dates
 /** "NRs. 55,25,00,000.00" → 552500000 · "63 crore" → 630000000 · "5.5 lakh" → 550000 */
 export function parseAmount(s: string): number | null {
-  const m = String(s).match(/([\d][\d,]*(?:\.\d+)?)\s*(crore|cr\.?|lakhs?|lacs?|million|mn)?\b/i);
+  const m = String(s).match(/([\d][\d,.]*\d|\d)\s*(crore|cr\.?|lakhs?|lacs?|million|mn)?\b/i);
   if (!m) return null;
-  let n = Number(m[1].replace(/,/g, ''));
+  let n = groupedNumber(m[1]);
   if (!isFinite(n)) return null;
   const unit = (m[2] ?? '').toLowerCase();
   if (unit.startsWith('cr')) n *= 1e7;
@@ -22,10 +22,23 @@ export function parseAmount(s: string): number | null {
   return Math.round(n * 100) / 100;
 }
 
+/** Task 40: "55,25,00,000.00", "1,234,567.89" and OCR'd "2.07.82.191.40" / "2.11,78.496.70"
+ *  (dots read instead of commas) → the number; a plain "4396.96" stays as it is. */
+export function groupedNumber(raw: string): number {
+  const s = String(raw).replace(/\s/g, '');
+  const parts = s.split(/[.,]/);
+  if (parts.length >= 3 && parts.slice(1, -1).every((p) => p.length === 2 || p.length === 3) && parts[0].length <= 3) {
+    const last = parts[parts.length - 1], prev = parts[parts.length - 2];
+    if (last.length <= 2 && prev.length === 3) return Number(parts.slice(0, -1).join('') + '.' + last);
+    if (last.length === 3) return Number(parts.join(''));
+  }
+  return Number(s.replace(/,/g, ''));
+}
+
 /** Money after a label: needs Rs/NRs before it or crore/lakh after it (so "One (1)" is not read as money). */
 function moneyIn(text: string): number | null {
   const m =
-    text.match(/(?:N\s?Rs\.?|NPR)\s*:?\s*([\d][\d,]*(?:\.\d+)?\s*(?:crore|cr\.?|lakhs?|lacs?|million)?)/i) ??
+    text.match(/(?:N\s?Rs\.?|NPR)\s*:?\s*([\d][\d,.]*\d\s*(?:crore|cr\.?|lakhs?|lacs?|million)?)/i) ??
     text.match(/([\d][\d,]*(?:\.\d+)?\s*(?:crore|lakhs?|lacs?|million))\b/i);
   return m ? parseAmount(m[1]) : null;
 }
@@ -91,6 +104,99 @@ export function findActivities(lines: string[], header = /key activit|major (ite
   return out;
 }
 
+// ---------------------------------------------------------------- Task 40: certificate quantity tables
+// "Details of major items of work executed" tables, as read from a PDF or by OCR:
+//   "1 | E/W Excavation Foundation structure Works   Cum   4396.96"
+//   "5  Steel Reinforcement (Fe500)  Kg  67753.32  -  66626.59 | 1126.73"   (+ FISCAL YEAR 077/78 078/79 079/80 columns)
+// Cu.ft / Sq.ft are converted to m3 / m2 so they compare with the tender's key activities.
+const TUNIT = String.raw`(cu\.?\s?m(?:tr|t)?\.?|cum|com|m3|m³|cu\.?\s?ft\.?|cft|cuft|cult|cu1t|cuf|cui\.|5q\.?\s?m|sq\.?\s?mt?|sq\.?\s?m(?:tr|t)?\.?|sqm|m2|m²|sq\.?\s?ft\.?|sft|sqft|r\.?\s?m(?:t|tr)?\.?|rmt|lm|km|kg|kgs|mt|m\.t\.|ton(?:ne)?s?|nos?\.?|no\.|pcs|ltrs?|set|each|l\.?s\.?)`;
+const ROW_RE = new RegExp(String.raw`^[\s\[|({"'“”_.~!\-—]*(?:\d{1,2}|[+])?[\s|.)\]}"'“”_~!\-—]*([A-Za-z][^|]*?)[\s|)}\]_~:"'“”\-—]*${TUNIT}[\s|.\])}_~"'“”]*\[?\s*([\d][\d,]*(?:\.\d+)?)(?![\d/])(.*)$`, 'i');
+const UNIT_TO: Record<string, [string, number]> = { cuft: ['m3', 0.0283168], cft: ['m3', 0.0283168], sqft: ['m2', 0.092903], sft: ['m2', 0.092903] };
+
+function normTableUnit(u: string): [string, number] {
+  let k = u.toLowerCase().replace(/[\s.]/g, '');
+  if (/^(cult|cu1t|cuf|cui)$/.test(k)) k = 'cuft';   // OCR misreads of Cu.ft
+  if (k === 'com') k = 'cum';
+  if (/^5qm/.test(k)) k = 'sqm';
+  if (UNIT_TO[k]) return UNIT_TO[k];
+  if (/^(cum|cumt|cumtr|m3|m³)$/.test(k)) return ['m3', 1];
+  if (/^(sqm|sqmt|sqmtr|m2|m²)$/.test(k)) return ['m2', 1];
+  if (/^(rm|rmt|rmtr|lm|m)$/.test(k)) return ['RM', 1];
+  if (/^(mt|tons?|tonnes?)$/.test(k)) return ['MT', 1];
+  if (/^(no|nos|pcs|each|set)$/.test(k)) return ['Nos', 1];
+  if (/^kgs?$/.test(k)) return ['kg', 1];
+  return [u, 1];
+}
+
+/** "077/78" / "2077/078" → "2077/78" */
+function fyFull(t: string): string | null {
+  const m = t.match(/^(20)?(\d{2,3})\/(\d{2,3})$/);
+  if (!m) return null;
+  const a = Number(m[2].length === 3 ? '2' + m[2] : '20' + m[2]);
+  return a >= 2040 && a <= 2150 ? `${a}/${String((a + 1) % 100).padStart(2, '0')}` : null;
+}
+
+export function findActivityTable(lines: string[]): FoundActivity[] {
+  const out: FoundActivity[] = [];
+  let fys: string[] = [];
+  // only rows below a table heading ("S.N. | Description of works | Unit | Quantity", "Particulars", "Major items …")
+  const start = lines.findIndex((l) => /\b(S\.?\s?N\.?|Description of (major )?works?|Particulars|Major (items|works)|Items? of works?|Completed works|Work Description)\b/i.test(l));
+  if (start < 0) return out;
+  for (let i = start; i < lines.length; i++) {
+    const l = lines[i].replace(/[—–]/g, '-');
+    const fyTokens = (l.match(/\b(?:20)?\d{2,3}\/\d{2,3}\b/g) ?? []).map(fyFull).filter(Boolean) as string[];
+    if (fyTokens.length >= 2 && !/\d{4,}\.\d/.test(l)) { fys = fyTokens; continue; }
+    const m = l.match(ROW_RE);
+    if (!m) continue;
+    let name = m[1].replace(/\s{2,}/g, ' ').replace(/[|\[\]_{}]+/g, ' ').replace(/\s*\)\s*$/, (m) => (/\(/.test(m) ? m : '')).replace(/^(?:S\.?\s?N\.?|PARTICULARS|Description of works?)\s+/i, '').replace(/^[a-z]{1,2}\s+(?=[A-Z])/, '').replace(/[\s\-—:]+$/, '').trim();
+    if (name.length < 3 || /^(rs|nrs|npr|contract|amount|total|date|vat|tds|page)\b/i.test(name) || /phone|e-?mail|fax|website|dispatch|ref\.?\s*no|ward|tole/i.test(name)) continue;
+    // wrapped names: "Structural Concrete (1:1:5:3 or" + next line "M20 Grade)"
+    const next = lines[i + 1] ?? '';
+    if ((name.split('(').length > name.split(')').length || /\b(or|and|with|of|&)$/i.test(name)) && next && !ROW_RE.test(next) && !/\d{3,}/.test(next)) name = `${name} ${next.replace(/[|]/g, ' ').trim()}`;
+    const [unit, factor] = normTableUnit(m[2]);
+    const total = Number(m[3].replace(/,/g, ''));
+    if (!(total > 0)) continue;
+    const r2 = (x: number) => Math.round(x * factor * 100) / 100;
+    // per fiscal-year columns after the total ("-" = nothing that year)
+    const cells = (m[4].match(/-|[\d][\d,]*(?:\.\d+)?/g) ?? []).slice(0, fys.length);
+    if (fys.length && cells.length === fys.length && cells.some((c) => c !== '-')) {
+      cells.forEach((c, k) => { const q = c === '-' ? 0 : Number(c.replace(/,/g, '')); if (q > 0) out.push({ name, unit, quantity: r2(q), line: lines[i], fiscalYear: fys[k] }); });
+    } else {
+      out.push({ name, unit, quantity: r2(total), line: lines[i] });
+    }
+  }
+  return out;
+}
+
+// BS dates written in words: "19th Falgun, 2077", "Falgun 19, 2077"
+const BS_MONTHS = ['baisakh', 'jestha', 'ashad', 'shrawan', 'bhadra', 'ashwin', 'kartik', 'mangsir', 'poush', 'magh', 'falgun', 'chaitra'];
+const BS_MON_RE = String.raw`(baisa?k?h|bais|jest?h?a?|jeth|asha?r?d?h?|asar|asadh|shrawa?n|saun|sawan|bhadr?a?|bhadau|ashwin|asoj|aswin|karti?k|mangsi?r|mansir|poush|push|paush|magh|falgu?n|phalgun|chaitr?a?|chait)`;
+function bsMonthIndex(w: string): number {
+  const t = w.toLowerCase();
+  const keys: [RegExp, number][] = [[/^bais/, 1], [/^je/, 2], [/^(asha|asa)/, 3], [/^(shra|sau|saw)/, 4], [/^bhad/, 5], [/^(ashw|aso|asw)/, 6], [/^kar/, 7], [/^man/, 8], [/^(pou|pus|pau)/, 9], [/^mag/, 10], [/^(fal|pha)/, 11], [/^chai/, 12]];
+  for (const [r, n] of keys) if (r.test(t)) return n;
+  return 0;
+}
+export function bsWordDateIn(text: string): string | null {
+  let m = text.match(new RegExp(String.raw`\b(\d{1,2})\s*(?:st|nd|rd|th|"|”|™|\*|°)?\s*(?:of\s+)?${BS_MON_RE}\s*,?\s*(20\d{2})\b`, 'i'));
+  if (m) { const mo = bsMonthIndex(m[2]); if (mo) return bsToAd(`${m[3]}/${mo}/${m[1]}`) || null; }
+  m = text.match(new RegExp(String.raw`\b${BS_MON_RE}\s+(\d{1,2})\s*(?:st|nd|rd|th)?\s*,?\s*(20\d{2})\b`, 'i'));
+  if (m) { const mo = bsMonthIndex(m[1]); if (mo) return bsToAd(`${m[3]}/${mo}/${m[2]}`) || null; }
+  return null;
+}
+
+/** Task 40: one scanned file often holds several certificates (one per page or two). Pages that start
+ *  "To Whom It May Concern" / "This is to certify" begin a new certificate; the pages after it belong
+ *  to it until the next one. Pages before the first certificate are dropped. */
+export function splitCertificatePages(pages: string[]): string[] {
+  const out: string[] = [];
+  for (const p of pages) {
+    if (/to\s+whom\s+it\s+may\s+concern|this\s+is\s+to\s+certify|experience\s+certificate|completion\s+certificate/i.test(p) || !out.length) out.push(p);
+    else out[out.length - 1] += '\n' + p;
+  }
+  return out.filter((t) => /certif|whom it may concern/i.test(t));
+}
+
 // ---------------------------------------------------------------- tender notice (IFB)
 export function parseTenderText(text: string): { fields: Suggestions; activities: FoundActivity[] } {
   const lines = toLines(text);
@@ -146,7 +252,9 @@ export function parseTenderText(text: string): { fields: Suggestions; activities
   // Many documents don't summarise the requirements in the IFB, or the first mention of a label
   // has no value (table of contents, generic ITB text). Fill the gaps from the whole-document
   // requirements reader, which reads the BDS and Section III (EQC) tables too.
-  let activities = findActivities(lines);
+  // Task 40: the "major items of work executed" table first (with fiscal-year columns), then the old line reader
+  let activities = findActivityTable(lines);
+  if (!activities.length) activities = findActivities(lines);
   try {
     const req = extractRequirements(text);
     const by = (k: string) => req.find((r) => r.kind === k);
@@ -200,8 +308,11 @@ export function parseCertificateText(text: string): { fields: Suggestions; activ
 
   const no = find(lines, /\b(Contract|Agreement|Certificate)\s*(No|Number)\.?/i);
   if (no) put('certificateId', afterColon(no.rest).split(' ')[0], no.line);
-  const title = find(lines, /\b(Name of (the )?(Work|Project|Contract)|Project Name)\b/i);
-  if (title) put('projectName', afterColon(title.line.slice(title.line.search(/:|–|-/) + 1)), title.line);
+  const title = find(lines, /\b(Name of (the )?(Works?|Project|Contract|Assignment)|Project Name|Contract Name|Name of Works)\b/i);
+  if (title) put('projectName', afterColon(title.line.slice(title.line.search(/:|–|-/) + 1)).replace(/^[\s'"“”|,.;_]+/, '').replace(/^(?:\d+\.\s*)?(?:Name of (?:the )?(?:Works?|Project|Contract)|Contract Name)\s*:?\s*/i, '').replace(/^[\s'"“”|:]+/, '').replace(/[\s,|'"“”]+$/, ''), title.line);
+  // Task 40: "… has successfully completed the Construction of Balkumari College Canteen Building at …"
+  const done = text.replace(/\s+/g, ' ').match(/\bcompleted\s+the\s+(?:work\s+of\s+)?((?:Construction|Upgrading|Improvement|Rehabilitation|Maintenance|Repair|Supply|Installation|Extension)\s+of\s+[^.;]{6,140}?)(?:\s*,?\s*(?:under|in accordance|as per|with)\b|[.;]|$)/i);
+  if (done) put('projectName', done[1].replace(/\s*,\s*$/, '').trim(), done[0]);
   const emp = lines.find((l) => /(Department of|Municipality|Division|Office|Authority|Board|Ministry|Project Directorate)/i.test(l) && !/^this is to certify/i.test(l));
   if (emp) put('employerName', emp.replace(/^(Government of Nepal[,\s]*)/i, '').trim(), emp);
 
@@ -211,10 +322,10 @@ export function parseCertificateText(text: string): { fields: Suggestions; activ
   if (fa) put('finalAmount', moneyIn(fa.rest), fa.line);
   const pa = find(lines, /\bPrice Adjustment\b/i);
   if (pa) put('priceAdjustment', moneyIn(pa.rest), pa.line);
-  const sd = find(lines, /\b(Date of (Commencement|Start)|Commencement Date|Start(ing)? Date|Work Started)\b/i);
-  if (sd) put('startDate', dateIn(sd.rest) ?? dateIn(sd.line), sd.line);
-  const cd = find(lines, /\b(Date of (Completion|Substantial Completion)|(Actual )?Completion Date|Completed on)\b/i);
-  if (cd) put('completionDate', dateIn(cd.rest) ?? dateIn(cd.line), cd.line);
+  const sd = find(lines, /\b(Date of (Commencement|Start|Agreement)|Commencement Date|Agreement Date|Start(ing)? Date|Work Started|Contract Date)\b/i, 1);
+  if (sd) put('startDate', dateIn(sd.line) ?? bsWordDateIn(sd.line) ?? dateIn(sd.rest) ?? bsWordDateIn(sd.rest), sd.line);
+  const cd = find(lines, /\b(Date of (Completion|Substantial Completion)|(Actual |Original )?Completion Date|Completed on|(Actual )?date of work completion|Work Completed Date)\b/i, 1);
+  if (cd) put('completionDate', dateIn(cd.line) ?? bsWordDateIn(cd.line) ?? dateIn(cd.rest) ?? bsWordDateIn(cd.rest), cd.line);
   if (f['completionDate']) put('fiscalYear', fiscalYearOf(f['completionDate'].value), f['completionDate'].line);
   const jv = find(lines, /\b(JV|Joint Venture)\s*(Share|Participation|%)/i);
   if (jv) {
@@ -229,7 +340,9 @@ export function parseCertificateText(text: string): { fields: Suggestions; activ
   // Many documents don't summarise the requirements in the IFB, or the first mention of a label
   // has no value (table of contents, generic ITB text). Fill the gaps from the whole-document
   // requirements reader, which reads the BDS and Section III (EQC) tables too.
-  let activities = findActivities(lines);
+  // Task 40: the "major items of work executed" table first (with fiscal-year columns), then the old line reader
+  let activities = findActivityTable(lines);
+  if (!activities.length) activities = findActivities(lines);
   try {
     const req = extractRequirements(text);
     const by = (k: string) => req.find((r) => r.kind === k);

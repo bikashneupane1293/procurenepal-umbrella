@@ -49,6 +49,7 @@ export function normName(s: string | null | undefined): string {
 const UNIT_ALIASES: Record<string, string> = {
   m3: 'm3', cum: 'm3', cumt: 'm3', cubicmeter: 'm3', cubicmetre: 'm3', cu: 'm3',
   m2: 'm2', sqm: 'm2', sqmt: 'm2', squaremeter: 'm2', squaremetre: 'm2',
+  cuft: 'cuft', cft: 'cuft', cuft3: 'cuft', sqft: 'sqft', sft: 'sqft',
   m: 'm', rm: 'm', rmt: 'm', mtr: 'm', meter: 'm', metre: 'm', lm: 'm',
   km: 'km', kilometer: 'km', kilometre: 'km',
   mt: 't', t: 't', ton: 't', tons: 't', tonne: 't', tonnes: 't', mton: 't',
@@ -126,4 +127,12 @@ export function activityMatches(required: string, candidate: string): boolean {
   }
   for (const g of SAME_WORK) if (g.test(a) && g.test(b)) return true;
   return a === b || b.includes(a) || a.includes(b);
+}
+
+/** Task 40: multiply a quantity in `from` by this to get `to` (null = not convertible). */
+export function unitFactor(from: string | null | undefined, to: string | null | undefined): number | null {
+  const a = normUnit(from), b = normUnit(to);
+  if (a === b) return 1;
+  const F: Record<string, number> = { 'kg>t': 0.001, 't>kg': 1000, 'cuft>m3': 0.0283168, 'm3>cuft': 35.3147, 'sqft>m2': 0.092903, 'm2>sqft': 10.7639, 'km>m': 1000, 'm>km': 0.001 };
+  return F[`${a}>${b}`] ?? null;
 }

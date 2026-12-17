@@ -13,6 +13,7 @@ import { EgpImport } from '../../shared/egp-import';
 import { completionText, confidenceLabel, countdown, lakh, nptTime } from '../../core/tender-estimate';
 import type { SheetRow } from '../../core/sheets';
 import { firstValueFrom } from 'rxjs';
+import { DISTRICTS, PROVINCES, tenderDistrict } from '../../core/nepal-places';
 
 const loadSheets = () => import('../../core/sheets');
 
@@ -702,7 +703,14 @@ export class TendersPage {
   private isOpen(t: any, now = Date.now()) { return new Date(t.deadlineDate).getTime() > now; }
   private isSoon(t: any, now = Date.now()) { const d = new Date(t.deadlineDate).getTime() - now; return d > 0 && d <= 7 * 86_400_000; }
   private isFresh(t: any, now = Date.now()) { const p = new Date(t.publicationDate ?? t.createdAt).getTime(); return now - p <= 86_400_000; }
-  private districtKey(v: any) { return String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  // Task 40: the 77 districts, worked out from the location / procuring entity text (e-GP's location is free text)
+  private districtCache = new Map<string, string>();
+  districtOfTender(t: any): string {
+    const k = t.id ?? `${t.projectLocation}|${t.procuringEntity}`;
+    let d = this.districtCache.get(k);
+    if (d === undefined) { d = tenderDistrict(t) ?? '—'; this.districtCache.set(k, d); }
+    return d;
+  }
 
   egpStats = computed(() => {
     const now = Date.now();
@@ -757,19 +765,17 @@ export class TendersPage {
     const rows = this.egpFeed();
     const uniq = (pick: (t: any) => string | null | undefined) =>
       [...new Set(rows.map(pick).filter((v): v is string => !!v))].sort();
-    const districts = new Map<string, { key: string; name: string; count: number }>();
-    for (const t of rows) {
-      const key = this.districtKey(t.projectLocation);
-      if (!key) continue;
-      const d = districts.get(key);
-      if (d) d.count++;
-      else districts.set(key, { key, name: String(t.projectLocation).trim(), count: 1 });
-    }
+    const count = new Map<string, number>();
+    for (const t of rows) { const d = this.districtOfTender(t); count.set(d, (count.get(d) ?? 0) + 1); }
+    // the 77 districts in province order (only those with tenders), then "not recognised"
+    const districts: { key: string; name: string; count: number }[] = [];
+    for (let p = 1; p <= 7; p++) for (const [name, prov] of DISTRICTS) if (prov === p && count.get(name)) districts.push({ key: name, name: `${name} · ${PROVINCES[p]}`, count: count.get(name)! });
+    if (count.get('—')) districts.push({ key: '—', name: 'Location not recognised', count: count.get('—')! });
     return {
       categories: uniq((t) => t.procurementCategory),
       contractTypes: uniq((t) => t.contractType),
       methods: uniq((t) => t.procurementMethod),
-      districts: [...districts.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      districts,
     };
   });
 
@@ -785,7 +791,7 @@ export class TendersPage {
       if (f.contractType && t.contractType !== f.contractType) return false;
       if (f.method && t.procurementMethod !== f.method) return false;
       if (f.envelope && this.envelopeLabel(t.envelopeProcedure) !== f.envelope) return false;
-      if (f.district && this.districtKey(t.projectLocation) !== f.district) return false;
+      if (f.district && this.districtOfTender(t) !== f.district) return false;
       if (f.estimatedOnly && this.estAmount(t) == null) return false;
       if (f.fresh && !this.isFresh(t, now)) return false;
       if (q) {

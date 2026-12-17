@@ -26,6 +26,7 @@ import {
 } from './rule-sets';
 import {
   activityMatches,
+  unitFactor,
   fyLabel,
   fyStart,
   fyStartForDate,
@@ -467,14 +468,16 @@ export function activityPerYear(
     const mine: EngineKeyActivity[] = [];
     for (const a of c.keyActivities ?? []) {
       if (!activityMatches(req.name, a.name)) continue;
-      if (normUnit(a.unit) !== reqUnit) {
+      // Task 40: convertible units are converted (kg ↔ MT, cu.ft → m3, sq.ft → m2); others are not counted
+      const f = unitFactor(a.unit, req.unit);
+      if (f === null) {
         warnings.add(
           `${who}: "${a.name}" in ${c.projectName} is in "${a.unit}" but the tender asks for "${req.unit}" — not counted.`,
         );
         continue;
       }
       if (!(Number(a.quantity) > 0)) continue;
-      mine.push(a);
+      mine.push(f === 1 ? a : { ...a, quantity: Number(a.quantity) * f });
     }
     if (!mine.length) continue;
     const start = c.startDate ? new Date(c.startDate) : null;

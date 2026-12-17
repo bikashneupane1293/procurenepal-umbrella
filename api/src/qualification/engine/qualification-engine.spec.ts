@@ -685,3 +685,13 @@ describe('Task 37 — key activities as PPMO SBD production rate (EQC 2.4.2(b))'
     expect(check(evaluateSingle(kaT, co, wpi, NOW), 'KEY_ACTIVITY').actual).toBeCloseTo(900, 2);
   });
 });
+
+describe('Task 40 — unit conversion for key activities', () => {
+  it('kg on the certificate counts towards MT in the tender', () => {
+    const t = tender({ keyActivityReqs: [{ name: 'Reinforcement Works', unit: 'MT', quantity: 50 }] });
+    const co = company({ certificates: [cert({ keyActivities: [{ name: 'Steel Reinforcement (Fe500)', unit: 'Kg', fiscalYear: '2080/81', quantity: 66626.59 }] })] });
+    const k = check(evaluateSingle(t, co, wpi, NOW), 'KEY_ACTIVITY');
+    expect(k.actual).toBeCloseTo(66.63, 1);
+    expect(k.status).toBe('PASS');
+  });
+});

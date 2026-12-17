@@ -111,7 +111,7 @@ interface ActivityRow { name: string; unit: string; fiscalYear: string; quantity
       <form class="panel" (ngSubmit)="save()">
         <h2>{{ editId() ? 'Edit Certificate' : 'New Certificate' }}</h2>
         @if (formError()) { <div class="msg error">{{ formError() }}</div> }
-        <app-pdf-fill kind="certificate" (filled)="fromPdf($event)" />
+        <app-pdf-fill kind="certificate" (filled)="fromPdf($event)" (filledMany)="fromPdfMany($event)" />
         @if (pdfMsg()) { <div class="msg ok">{{ pdfMsg() }}</div> }
 
         <h3>1. Project details</h3>
@@ -453,9 +453,47 @@ export class CertificatesPage {
     if (p.activities.length) {
       const fy = this.form.fiscalYear;
       const keep = this.rows.filter((r) => r.name.trim());
-      this.rows = [...keep, ...p.activities.map((a) => ({ name: a.name, unit: a.unit, fiscalYear: fy, quantity: a.quantity }))];
+      this.rows = [...keep, ...p.activities.map((a) => ({ name: a.name, unit: a.unit, fiscalYear: a.fiscalYear && this.fiscalYears.includes(a.fiscalYear) ? a.fiscalYear : fy, quantity: a.quantity }))];
     }
     this.pdfMsg.set(`📄 ${Object.keys(p.fields).length} field(s) and ${p.activities.length} key activit${p.activities.length === 1 ? 'y' : 'ies'} filled from ${p.fileName}. Key activity fiscal years are set to ${this.form.fiscalYear} — change them if the work was spread over years. Check every value against the PDF before saving.`);
+  }
+
+  /** Task 40: several certificates read from one scanned file — create them all for the chosen company. */
+  async fromPdfMany(list: PdfApply[]) {
+    const companyId = this.form.companyId;
+    if (!companyId) { this.formError.set('Choose the Company first (top of the form), then click "Add all" again.'); return; }
+    this.saving.set(true); this.formError.set('');
+    let added = 0; const skipped: string[] = [];
+    for (const [i, p] of list.entries()) {
+      const f: any = p.fields;
+      const amount = Number(f.finalAmount ?? f.contractAmount);
+      const name = String(f.projectName ?? '').trim() || `Certificate ${i + 1} from ${p.fileName}`;
+      if (!(amount > 0)) { skipped.push(`#${i + 1} (contract amount not read)`); continue; }
+      const fy = f.fiscalYear && this.fiscalYears.includes(f.fiscalYear) ? f.fiscalYear : this.form.fiscalYear;
+      const body: any = {
+        projectName: name, contractAmount: Number(f.contractAmount ?? amount), fiscalYear: fy,
+        projectType: f.projectType || this.form.projectType, completionStatus: f.completionStatus || 'completed', verificationStatus: 'unverified',
+      };
+      if (f.finalAmount) body.finalAmount = Number(f.finalAmount);
+      if (f.employerName) body.employerName = String(f.employerName).slice(0, 200);
+      if (f.certificateId) body.certificateId = String(f.certificateId).replace(/[,;.]+$/, '');
+      if (f.startDate) body.startDate = f.startDate;
+      if (f.completionDate) body.completionDate = f.completionDate;
+      if (p.activities.length) {
+        body.keyActivities = p.activities.map((a) => ({ name: a.name, unit: a.unit, fiscalYear: a.fiscalYear && this.fiscalYears.includes(a.fiscalYear) ? a.fiscalYear : fy, quantity: a.quantity }));
+        body.activities = [...new Set(p.activities.map((a) => a.name))];
+      }
+      try { await firstValueFrom(this.data.createCertificate(companyId, body)); added++; }
+      catch (e) {
+        // a duplicate certificate number is the usual reason — try once without it
+        if (body.certificateId) { delete body.certificateId; try { await firstValueFrom(this.data.createCertificate(companyId, body)); added++; continue; } catch { /* fall through */ } }
+        skipped.push(`#${i + 1} (${errorText(e)})`);
+      }
+    }
+    this.saving.set(false);
+    this.showForm.set(false);
+    this.okMsg.set(`📄 ${added} certificate(s) added from ${list[0]?.fileName ?? 'the file'} — all marked "not document-checked"; open each to check the values against the scan.` + (skipped.length ? ` Not added: ${skipped.join(', ')}.` : ''));
+    this.load();
   }
 
   bs(d: any): string { return d ? adToBs(String(d).slice(0, 10)) || '?' : '?'; }

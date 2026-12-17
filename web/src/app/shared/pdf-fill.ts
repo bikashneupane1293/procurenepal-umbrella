@@ -40,6 +40,33 @@ const DATES = new Set(['deadlineDate', 'publicationDate', 'startDate', 'completi
       <input #file type="file" accept="application/pdf,.pdf,image/*" hidden (change)="onFile($event)" />
     </div>
     @if (error()) { <div class="msg error">{{ error() }}</div> }
+    @if (many(); as list) {
+      <!-- Task 40: one file holding several certificates -->
+      <div class="review">
+        <strong>{{ list.length }} certificates found in {{ fileName() }}</strong> — add them all at once, or open one to check it in the form.
+        @if (readNote()) { <div class="note">{{ readNote() }}</div> }
+        <div class="table-wrap"><table>
+          <thead><tr><th>#</th><th>Project / contract</th><th>Contract amount</th><th>Dates</th><th>Key activities</th><th></th></tr></thead>
+          <tbody>
+            @for (c of list; track $index; let i = $index) {
+              <tr>
+                <td>{{ i + 1 }}</td>
+                <td><strong>{{ c.fields['projectName']?.value || '(name not read)' }}</strong><div class="src">{{ c.fields['certificateId']?.value || '' }} {{ c.fields['employerName']?.value ? '· ' + c.fields['employerName'].value : '' }}</div></td>
+                <td>{{ c.fields['finalAmount']?.value || c.fields['contractAmount']?.value ? 'Rs ' + ((c.fields['finalAmount']?.value || c.fields['contractAmount']?.value) | number: '1.0-0') : '—' }}</td>
+                <td class="src">{{ c.fields['startDate']?.value || '?' }} → {{ c.fields['completionDate']?.value || '?' }}</td>
+                <td class="src">@for (a of c.activities; track $index) { <div>{{ a.name }} — {{ a.quantity | number: '1.0-2' }} {{ a.unit }}{{ a.fiscalYear ? ' (' + a.fiscalYear + ')' : '' }}</div> } @empty { — }</td>
+                <td><button type="button" class="btn light" (click)="openOne(i)">Check in form</button></td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        <div class="actions">
+          @if (kind() === 'certificate') { <button type="button" class="btn gold" (click)="addAll()">➕ Add all {{ list.length }} certificates</button> }
+          <button type="button" class="btn light" (click)="many.set(null)">Cancel</button>
+        </div>
+        <div class="note">Each is saved "not document-checked"; amounts, dates and quantities read by OCR must be checked against the scan.</div>
+      </div>
+    }
     @if (found(); as f) {
       <div class="review">
         <strong>Found in {{ fileName() }}</strong> — tick what to use, then click <em>Fill the form</em>.
@@ -60,7 +87,7 @@ const DATES = new Set(['deadlineDate', 'publicationDate', 'startDate', 'completi
                 <tr>
                   <td><input type="checkbox" [checked]="pickedAct[i]" (change)="pickedAct[i] = !pickedAct[i]" /></td>
                   <td>Key activity</td>
-                  <td><strong>{{ a.name }} — {{ a.quantity | number: '1.0-2' }} {{ a.unit }}</strong></td>
+                  <td><strong>{{ a.name }} — {{ a.quantity | number: '1.0-2' }} {{ a.unit }}{{ a.fiscalYear ? ' (' + a.fiscalYear + ')' : '' }}</strong></td>
                   <td class="src">{{ a.line }}</td>
                 </tr>
               }
@@ -100,6 +127,9 @@ const DATES = new Set(['deadlineDate', 'publicationDate', 'startDate', 'completi
 export class PdfFill {
   kind = input<'tender' | 'certificate' | 'guarantee'>('tender');
   filled = output<PdfApply>();
+  /** Task 40: several certificates in one file → "Add all" */
+  filledMany = output<PdfApply[]>();
+  many = signal<{ fields: Suggestions; activities: FoundActivity[] }[] | null>(null);
 
   busy = signal(false);
   progress = signal('');
@@ -125,6 +155,7 @@ export class PdfFill {
     if (!file) return;
     this.error.set('');
     this.found.set(null);
+    this.many.set(null);
     if (file.size > 150 * 1024 * 1024) { this.error.set('This PDF is larger than 150 MB.'); return; }
     this.busy.set(true);
     try {
@@ -132,6 +163,7 @@ export class PdfFill {
       const isImage = /^image\//.test(file.type) || /\.(jpe?g|png|webp|bmp|tiff?)$/i.test(file.name);
       let text = '';
       let scanned = false;
+      let pageTexts: string[] = [];
       if (isImage) {
         this.progress.set('Reading the photo with OCR…');
         const o = await (await loadOcr()).ocrImage(file);
@@ -143,12 +175,15 @@ export class PdfFill {
         const pdf = await readPdfText(file, 600, (p, n) => { if (p % 10 === 0 || p === n) this.progress.set(`Reading page ${p} of ${n}…`); });
         this.readNote.set(pdfReadNote(pdf));
         text = pdf.text;
-        if (pdf.scanned) {
-          // Task 39: scanned PDF → OCR (free, in this browser)
-          const maxPages = this.kind() === 'tender' ? 80 : 15;
-          const o = await (await loadOcr()).ocrPdf(file, maxPages, (p, n) => this.progress.set(`Scanned PDF — OCR page ${p} of ${n}…`));
+        // Task 39/40: scanned — or MOSTLY scanned (e.g. 12 of 14 pages are images) — → OCR in this browser (free)
+        const mostlyScanned = pdf.scanned || pdf.emptyPages.length >= Math.max(1, Math.ceil(pdf.pagesRead * 0.3));
+        if (mostlyScanned) {
+          const cert = this.kind() !== 'tender';
+          const maxPages = cert ? 30 : 80;
+          const o = await (await loadOcr()).ocrPdf(file, maxPages, (p, n) => this.progress.set(`Scanned pages — OCR page ${p} of ${n}…`), undefined, cert ? { dpi: 300, psm: '4' } : {});
           text = o.text;
-          this.readNote.set(`Scanned PDF read with OCR: ${o.pagesRead} of ${o.pages} pages (recognition ${o.meanConfidence}%). OCR can misread digits — check every value.`);
+          pageTexts = o.pageTexts ?? [];
+          this.readNote.set(`Scanned pages read with OCR: ${o.pagesRead} of ${o.pages} pages in ${o.seconds} s (recognition ${o.meanConfidence}%). OCR can misread digits — check every value.`);
           scanned = text.replace(/\s/g, '').length < 40;
         }
       }
@@ -156,6 +191,16 @@ export class PdfFill {
         this.error.set('Not enough text could be read from this file, even with OCR (very faint or handwritten?). Please type the values.');
       } else {
         const k = this.kind();
+        this.fileName.set(file.name);
+        // Task 40: several certificates in one scanned file
+        if (k === 'certificate' && pageTexts.length > 1) {
+          const blocks = parse.splitCertificatePages(pageTexts);
+          if (blocks.length > 1) {
+            this.many.set(blocks.map((b) => parse.parseCertificateText(b)));
+            this.busy.set(false); this.progress.set('');
+            return;
+          }
+        }
         const res = k === 'tender' ? parse.parseTenderText(text) : k === 'guarantee' ? parse.parseGuaranteeText(text) : parse.parseCertificateText(text);
         this.fileName.set(file.name);
         this.keys.set(Object.keys(res.fields));
@@ -168,6 +213,25 @@ export class PdfFill {
     }
     this.busy.set(false);
     this.progress.set('');
+  }
+
+  openOne(i: number) {
+    const list = this.many(); if (!list) return;
+    const res = list[i];
+    this.keys.set(Object.keys(res.fields).filter((k) => LABELS[k]));
+    this.picked = Object.fromEntries(this.keys().map((k) => [k, true]));
+    this.pickedAct = res.activities.map(() => true);
+    this.found.set(res);
+    this.many.set(null);
+  }
+
+  addAll() {
+    const list = this.many(); if (!list) return;
+    this.filledMany.emit(list.map((r) => ({
+      fields: Object.fromEntries(Object.entries(r.fields).filter(([k]) => LABELS[k]).map(([k, v]) => [k, v.value])),
+      activities: r.activities, fileName: this.fileName(),
+    })));
+    this.many.set(null);
   }
 
   apply() {
