@@ -7,7 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 
 type Row = [string, string, number, number]; // type, unit, qty, check
-interface NormItem { c: string; s: string; t: string; v: string; r: string; u: string; l: Row[]; m: Row[]; e: Row[]; k: string; p: number; ok: number }
+interface NormItem { c: string; s: string; t: string; v: string; r: string; u: string; q?: number; l: Row[]; m: Row[]; e: Row[]; x?: Row[]; k: string; p: number; ok: number }
 interface Dataset { meta: { title: string; source: string; extracted: string; note: string; sections: Record<string, string> }; items: NormItem[] }
 export interface NormSource { id: string; title: string; link: string; live: boolean }
 
@@ -48,6 +48,10 @@ export interface NormSource { id: string; title: string; link: string; live: boo
                 <div><div class="gh">Materials</div>@for (r of it.m; track $index) { <div class="rr" [class.w]="r[3]"><span>{{ r[0] || '?' }}</span><span>{{ r[2] | number: '1.0-4' }} {{ r[1] }}</span></div> } @empty { <div class="muted">—</div> }</div>
                 <div><div class="gh">Machinery</div>@for (r of it.e; track $index) { <div class="rr" [class.w]="r[3]"><span>{{ r[0] || '?' }}</span><span>{{ r[2] | number: '1.0-4' }} {{ r[1] }}</span></div> } @empty { <div class="muted">—</div> }</div>
               </div>
+              @if (it.x?.length) {
+                <div class="gh" style="margin-top:6px">Works / components (rate from their own analysis)</div>
+                @for (r of it.x; track $index) { <div class="rr" [class.w]="r[3]"><span>{{ r[0] || '?' }}</span><span>{{ r[2] | number: '1.0-4' }} {{ r[1] }}</span></div> }
+              }
               @if (it.k) { <div class="help">Remarks: {{ it.k }}</div> }
             </div>
           }
@@ -105,12 +109,13 @@ export class NormsLibrary {
     const XLSX: any = await import('xlsx');
     const rows: any[] = [];
     for (const i of this.filtered()) {
-      const n = Math.max(i.l.length, i.m.length, i.e.length, 1);
+      const n = Math.max(i.l.length, i.m.length, i.e.length, i.x?.length ?? 0, 1);
       for (let k = 0; k < n; k++) rows.push({
         Code: k ? '' : i.c, 'Work item': k ? '' : `${i.t}${i.v ? ' — ' + i.v : ''}`, 'Per unit': k ? '' : i.u,
         'Labour': i.l[k]?.[0] ?? '', 'Labour qty': i.l[k]?.[2] ?? '', 'Labour unit': i.l[k]?.[1] ?? '',
         'Material': i.m[k]?.[0] ?? '', 'Material qty': i.m[k]?.[2] ?? '', 'Material unit': i.m[k]?.[1] ?? '',
         'Machinery': i.e[k]?.[0] ?? '', 'Machinery qty': i.e[k]?.[2] ?? '', 'Machinery unit': i.e[k]?.[1] ?? '',
+        'Work / component': i.x?.[k]?.[0] ?? '', 'Component qty': i.x?.[k]?.[2] ?? '', 'Component unit': i.x?.[k]?.[1] ?? '',
         'Page': k ? '' : i.p, 'Check': k ? '' : (i.ok ? '' : 'verify'),
       });
     }

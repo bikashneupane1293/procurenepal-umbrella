@@ -19,7 +19,7 @@
 // procuring entity's actual estimate — the UI always labels it ESTIMATED / ASSUMED.
 // © Cuidado Technology Pvt. Ltd.
 
-export type EstimateSource = 'BID_SECURITY' | 'BID_CAPACITY' | 'SIMILAR_CONTRACT' | 'TURNOVER';
+export type EstimateSource = 'STATED' | 'BID_SECURITY' | 'BID_CAPACITY' | 'SIMILAR_CONTRACT' | 'TURNOVER';
 export type EstimateConfidence = 'high' | 'medium' | 'low';
 
 export interface EstimateSignal {
@@ -44,6 +44,11 @@ export interface TenderEstimate {
 }
 
 export interface EstimateInput {
+  /** Task 43: the amount the IFB itself states ("The estimated amount for the works is NRs …") */
+  statedNPR?: number | null;
+  /** Task 43: 'SINGLE' + Works → the estimate can't be above SINGLE_ENVELOPE_MAX_NPR */
+  envelope?: string | null;
+  category?: string | null;
   bidSecurityNPR?: number | null;
   bidCapacityNPR?: number | null;
   similarNPR?: number | null;
@@ -52,6 +57,10 @@ export interface EstimateInput {
 }
 
 const M100 = 100_000_000;
+/** Task 43: single-stage single-envelope works are used for estimates up to NRs 2 crore (Bikash, Dec 23:
+ *  "Single Envelope Tenders estimated cost above NRs 2 crore … is error"). A worked-back amount above
+ *  this for such a tender means an amount was mis-read (usually the bid security ×10), so it is set aside. */
+export const SINGLE_ENVELOPE_MAX_NPR = 20_000_000;
 const OUTLIER_RATIO = 1.6; // a signal more than 60 % away from the median is set aside
 
 const pos = (v: unknown): number | null => {
@@ -60,6 +69,17 @@ const pos = (v: unknown): number | null => {
 };
 
 export function estimateFromAmounts(input: EstimateInput): TenderEstimate | null {
+  const singleWorks = /single/i.test(input.envelope ?? '') && (!input.category || /works?/i.test(input.category));
+  const stated = pos(input.statedNPR);
+  if (stated && !(singleWorks && stated > SINGLE_ENVELOPE_MAX_NPR * 1.05)) {
+    return {
+      amountExclVatNPR: Math.round(stated), lowNPR: Math.round(stated), highNPR: Math.round(stated), confidence: 'high',
+      completionMonths: pos(input.completionMonths),
+      signals: [{ source: 'STATED', label: 'Stated in the notice', statedNPR: stated, impliedNPR: stated, lowNPR: stated, highNPR: stated,
+        rule: 'The IFB states the estimated amount (without VAT and contingency, including PS) — taken as it is', used: true }],
+      note: 'Estimated amount as stated in the invitation for bids (without VAT and contingency).',
+    };
+  }
   const signals: EstimateSignal[] = [];
   const bs = pos(input.bidSecurityNPR);
   if (bs) signals.push({
@@ -93,6 +113,15 @@ export function estimateFromAmounts(input: EstimateInput): TenderEstimate | null
   }
   if (!signals.length) return null;
 
+  // Task 43: single-envelope works — anything implying more than NRs 2 crore is a mis-read amount
+  let capped: string[] = [];
+  if (singleWorks) {
+    capped = signals.filter((s) => s.impliedNPR > SINGLE_ENVELOPE_MAX_NPR * 1.05).map((s) => s.label);
+    signals.splice(0, signals.length, ...signals.filter((s) => s.impliedNPR <= SINGLE_ENVELOPE_MAX_NPR * 1.05));
+    for (const s of signals) s.highNPR = Math.min(s.highNPR, SINGLE_ENVELOPE_MAX_NPR);
+    if (!signals.length) return null;
+  }
+
   // Set aside a clear outlier (a mis-read amount, a non-standard multiplier) when 3+ signals exist.
   if (signals.length >= 3) {
     const sorted = signals.map((s) => s.impliedNPR).sort((a, b) => a - b);
@@ -114,6 +143,7 @@ export function estimateFromAmounts(input: EstimateInput): TenderEstimate | null
   const setAside = signals.filter((s) => !s.used).map((s) => s.label);
   const note = `Average of ${used.length} PPMO-rule estimate${used.length === 1 ? '' : 's'} (${used.map((s) => s.label).join(', ')})` +
     (setAside.length ? `; set aside as out of line: ${setAside.join(', ')}` : '') +
+    (capped.length ? `; set aside ${capped.join(', ')} — it implies more than NRs 2 crore, the single-envelope limit` : '') +
     (used.length === 1 ? '. Only one amount was found, so treat this as a rough guide.' : '.');
   return {
     amountExclVatNPR: Math.round(avg),
@@ -128,7 +158,8 @@ export function estimateFromAmounts(input: EstimateInput): TenderEstimate | null
 
 /** Pick the amounts for one tender: the Reader's saved requirement rows first, then the tender's own fields. */
 export function estimateForTender(
-  t: { bidSecurityAmount?: any; reqBidCapacity?: any; reqSimilarValue?: any; reqTurnover?: any; contractPeriodMonths?: any },
+  t: { bidSecurityAmount?: any; reqBidCapacity?: any; reqSimilarValue?: any; reqTurnover?: any; contractPeriodMonths?: any; boqAmount?: any;
+    envelopeProcedure?: string | null; procurementCategory?: string | null },
   rows: { kind: string; data: any }[] = [],
 ): TenderEstimate | null {
   const fromRow = (kind: string, key = 'amountNPR') => {
@@ -136,6 +167,9 @@ export function estimateForTender(
     return null;
   };
   return estimateFromAmounts({
+    statedNPR: fromRow('COST_ESTIMATE') ?? pos(t.boqAmount),
+    envelope: t.envelopeProcedure ?? null,
+    category: t.procurementCategory ?? null,
     bidSecurityNPR: fromRow('BID_SECURITY') ?? pos(t.bidSecurityAmount),
     bidCapacityNPR: fromRow('BID_CAPACITY') ?? pos(t.reqBidCapacity),
     similarNPR: fromRow('SIMILAR_CONTRACT') ?? pos(t.reqSimilarValue),
@@ -144,4 +178,4 @@ export function estimateForTender(
   });
 }
 
-export const ESTIMATE_KINDS = ['BID_SECURITY', 'BID_CAPACITY', 'SIMILAR_CONTRACT', 'TURNOVER', 'COMPLETION_PERIOD'];
+export const ESTIMATE_KINDS = ['COST_ESTIMATE', 'BID_SECURITY', 'BID_CAPACITY', 'SIMILAR_CONTRACT', 'TURNOVER', 'COMPLETION_PERIOD'];

@@ -8,7 +8,7 @@
 export type RequirementKind =
   | 'TURNOVER' | 'SIMILAR_CONTRACT' | 'KEY_ACTIVITY' | 'GENERAL_EXPERIENCE' | 'FINANCIAL_RESOURCES'
   | 'BID_CAPACITY' | 'PERSONNEL' | 'EQUIPMENT' | 'COMPLETION_PERIOD' | 'BID_SECURITY'
-  | 'BID_VALIDITY' | 'PRICE_ADJUSTMENT' | 'BID_DOC_FEE';
+  | 'BID_VALIDITY' | 'PRICE_ADJUSTMENT' | 'BID_DOC_FEE' | 'COST_ESTIMATE';
 
 export interface FoundRequirement {
   kind: RequirementKind;
@@ -36,6 +36,7 @@ export const KIND_LABEL: Record<RequirementKind, string> = {
   BID_VALIDITY: 'Bid validity',
   PRICE_ADJUSTMENT: 'Price adjustment',
   BID_DOC_FEE: 'Bid document fee',
+  COST_ESTIMATE: 'Estimated amount (stated)',
 };
 
 // ---------------------------------------------------------------- small helpers
@@ -281,6 +282,28 @@ function bidDocumentFee(text: string): FoundRequirement | null {
   return { kind: 'BID_DOC_FEE', label: `Bid document fee: ${npr(v.value)} (non-refundable)`, data: { amountNPR: v.value }, sourceText: v.source, confidence: v.confidence, note: v.note };
 }
 
+// Task 43: the IFB of every PPMO SBD for Works (1S1E, 1S1E with qualification, 1S2E — Revised
+// December 2026) states the Engineer's estimate itself: "The estimated amount for the works is NRs.
+// … (without VAT & Contingency but including PS)". Almost every single-envelope notice fills it in,
+// so read it directly instead of working it back from the bid security. The SBD's own guidance
+// notes ("2 to 3 % of estimated amount …", "Estimated value up to …") carry no amount and are skipped.
+function costEstimate(text: string): FoundRequirement | null {
+  const anchor = /estimated (?:amount|cost|value) (?:for|of) the works?\b|(?:engineer'?s|approved) (?:cost )?estimate (?:of|is)|cost estimate (?:of|is|:)|estimated amount (?:is|:)/i;
+  const cands: Candidate<number>[] = [];
+  for (const w of windows(text, anchor, 260)) {
+    const head = w.text.slice(0, 200);
+    if (/\[\s*insert|up\s*to|upto|above|exceeding|\d\s*(?:to|-)\s*\d\s*%/i.test(head.slice(0, 120)) && !/NRs\.?\s*\d/i.test(head)) continue;
+    const a = moneyAmounts(head)[0] ?? smallPrefixedAmount(head, 50000);
+    if (!a) continue;
+    // "…estimated value up to NRs 100 million" (EQC value bands) is a band heading, not this tender's estimate
+    if (/(?:up\s*to|upto|above|exceeding|less than|more than)\s*(?:N\.?\s?Rs\.?|NPR|Rs\.?)?\s*$/i.test(head.slice(Math.max(0, a.at - 40), a.at))) continue;
+    cands.push({ value: a.amount, key: npr(a.amount), source: clip(w.text), strong: /without VAT|excluding VAT|including PS|provisional/i.test(w.text) });
+  }
+  const v = vote(cands);
+  if (!v) return null;
+  return { kind: 'COST_ESTIMATE', label: `Estimated amount stated in the notice: ${npr(v.value)} (without VAT and contingency)`, data: { amountNPR: v.value }, sourceText: v.source, confidence: Math.max(v.confidence, 0.8), note: v.note };
+}
+
 // ---------------------------------------------------------------- periods and yes/no
 function bidValidity(text: string): FoundRequirement | null {
   const cands: Candidate<number>[] = [];
@@ -509,6 +532,7 @@ export function extractRequirements(text: string): FoundRequirement[] {
     completionPeriod(t),
     bidSecurity(t),
     bidDocumentFee(t),
+    costEstimate(t),
     bidValidity(t),
     priceAdjustment(t),
   ];

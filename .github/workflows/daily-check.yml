@@ -1,0 +1,53 @@
+# Task 43 — outside check of the 3:30 AM daily run (Nepal Time).
+# The API runs the daily job itself at 3:30 (tenders, stated estimates, retry failed documents, and
+# health tests of Supabase, Cloudflare R2, e-GP, Render and the web app). This workflow runs at
+# 4:15 AM Nepal Time (22:30 UTC), wakes the API, and fails — so GitHub emails the repository owner —
+# when the API or web app does not answer, the daily run did not happen, or any part of it failed.
+# It reads only public pages (no secrets). Run it by hand any time: Actions → Daily check → Run workflow.
+# © Cuidado Technology Pvt. Ltd.
+name: Daily check
+
+on:
+  schedule:
+    - cron: '30 22 * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API: https://procurenepal-api.onrender.com
+      WEB: https://app.procurenepal.com/
+    steps:
+      - name: API answers (wakes Render if asleep)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 "$API/health"; then echo; exit 0; fi
+            echo "not answering yet, waiting 30 s ($i/6)"; sleep 30
+          done
+          echo "::error::The API (Render) did not answer for 4 minutes"; exit 1
+
+      - name: Web app answers
+        run: |
+          curl -fsS --max-time 60 "$WEB" | grep -qi '<app-root' || { echo "::error::app.procurenepal.com did not load the app"; exit 1; }
+          echo "web app OK"
+
+      - name: Last night's daily run was OK
+        run: |
+          r=$(curl -fsS --max-time 60 "$API/health/daily")
+          echo "$r"
+          echo "$r" | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          bad = []
+          if not d.get("ran"): bad.append("the daily run has never finished")
+          else:
+              if d.get("hoursAgo") is None or d["hoursAgo"] > 26: bad.append("the last daily run is more than a day old")
+              bad += [f"{k} failed" for k, ok in (d.get("parts") or {}).items() if not ok]
+              if not d.get("tendersOk", True): bad.append("the e-GP tender sync had errors")
+          if bad:
+              print("::error::" + "; ".join(bad) + " — open Admin Panel → Daily check for details")
+              sys.exit(1)
+          print("daily run OK")
+          '

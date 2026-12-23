@@ -188,7 +188,13 @@ export const ENTITIES: EntityDef[] = [
       f('project', 'Contract / project (for the SBD statement)', 'ref', { ref: 'project' }), f('employerSsfNo', 'Contractor SSF employer no.'), f('supplierInfo', 'Labour supplier / subcontractor (listing no. + SSF employer no.)'),
       f('minBasic', 'GoN minimum basic salary / month', 'money', { def: 12170, help: 'Minimum remuneration notice effective 1 Shrawan 2082: basic Rs 12,170 + dearness Rs 7,380 = Rs 19,550 a month (Rs 754 a day). Change here when GoN revises it.' }),
       f('minTotal', 'GoN minimum total remuneration / month', 'money', { def: 19550 }),
-      f('accidents', 'Accidents this month', 'number'), f('insuranceClaims', 'Insurance claims this month', 'number'), f('grievances', 'Grievances received this month', 'number'), notes],
+      f('accidents', 'Accidents this month', 'number'), f('insuranceClaims', 'Insurance claims this month', 'number'), f('grievances', 'Grievances received this month', 'number'),
+      // Task 43 — SBD (Revised December 2026) GCC 48.1/48.2: the running bill is certified only after the PM verifies
+      // that remuneration was paid to bank accounts and SSF contributions were deposited — record the deposit here.
+      f('sbdVersion', 'Contract SBD (for clause numbers on Annex-2)', 'select', { options: ['NCB 1S1E / 1S2E — GCC 33A.4 & 48.1', 'NCB 1S1E with qualification — GCC 9B.4 & 39.1'], def: 'NCB 1S1E / 1S2E — GCC 33A.4 & 48.1' }),
+      f('ssfDepositDate', 'SSF deposit date', 'date'), f('ssfVoucherNo', 'SSF deposit voucher / receipt no.'),
+      f('ssfDepositedAmount', 'SSF amount deposited (as per voucher)', 'money', { help: 'Type the amount on the SSF deposit voucher. The SSF statement compares it with the 31% due and shows whether they match.' }),
+      f('bankStatementRef', 'Salary bank statement / transfer voucher ref.'), notes],
     lines: { title: 'Salary sheet', required: false, cols: [f('employee', 'Employee', 'ref', { ref: 'hr.employee', req: true }), f('days', 'Days paid', 'number', { def: 30 }),
       f('basic', 'Basic', 'money'), f('allowance', 'Allowance', 'money'), f('otherAllowance', 'Field allowances', 'money'), f('tax', 'Income tax (TDS)', 'money'), f('deduction', 'Advance / deduction', 'money'),
       f('payDate', 'Bank payment date', 'date'),
@@ -215,6 +221,21 @@ export const ENTITIES: EntityDef[] = [
     f('name', 'Work item', 'text', { req: true, list: true, help: 'e.g. PCC 1:2:4' }), f('unit', 'Per unit', 'text', { req: true, list: true, help: 'm3, m2 …' }),
     f('boqKeyword', 'BOQ keyword', 'text', { req: true, list: true, help: 'e.g. "1:2:4"' }), f('skilledLabour', 'Skilled labour (days per unit)', 'number'), f('unskilledLabour', 'Unskilled labour (days per unit)', 'number'), notes],
     lines: { title: 'Materials per unit', required: true, cols: [product, unit, f('qty', 'Quantity per unit', 'number', { req: true }), f('remarks', 'Remarks')] } },
+  // Task 43 — Rate Analysis: district rate books (DAO-approved rates per fiscal year, or your own) and saved analyses
+  { key: 'project.ratebook', title: 'District rate books', one: 'rate book', labelField: 'name',
+    help: 'Rates of labour, materials, equipment and transport for one district and fiscal year — from the District Administration Office rate list (DAO gazette) or your own quotations. Rates exclude VAT. The Rate Analysis page uses them; you can also import an Excel sheet there (columns: Category, Item, Unit, Rate).',
+    fields: [f('name', 'Rate book name', 'text', { req: true, list: true, help: 'e.g. Kathmandu 2083/84 (DAO)' }), f('fiscalYear', 'Fiscal year', 'text', { list: true, def: '2083/84' }),
+      f('district', 'District', 'text', { list: true }), f('source', 'Source', 'text', { help: 'e.g. DAO Kathmandu rate list 2083/84, page …' }), notes],
+    lines: { title: 'Rates (excluding VAT)', required: false, cols: [f('category', 'Category', 'select', { options: ['LABOUR', 'MATERIAL', 'EQUIPMENT', 'TRANSPORT', 'OTHER'], def: 'MATERIAL' }),
+      f('item', 'Item', 'text', { req: true }), f('unit', 'Unit', 'text'), f('rate', 'Rate (NPR)', 'money', { req: true }), f('remarks', 'Remarks')] } },
+  { key: 'project.rateanalysis', title: 'Rate analyses', one: 'rate analysis', labelField: 'title',
+    help: 'Made on the Rate Analysis page: norm quantities × rates, plus overhead and VAT.',
+    fields: [f('title', 'Work item', 'text', { req: true, list: true }), f('project', 'Project', 'ref', { ref: 'project', list: true }),
+      f('normBook', 'Norms book', 'text', { list: true }), f('normCode', 'Norm item no.', 'text', { list: true }), f('normUnit', 'Norm unit', 'text'), f('normQty', 'Norm quantity (analysed for)', 'number'),
+      f('rateBook', 'Rate book', 'ref', { ref: 'project.ratebook' }), f('overheadPct', 'Overhead & profit %', 'number', { def: 15 }), f('vatPct', 'VAT %', 'number', { def: 13 }),
+      f('ratePerUnit', 'Rate per unit (excl. VAT)', 'money', { list: true }), f('ratePerUnitVat', 'Rate per unit (incl. VAT)', 'money'), notes],
+    lines: { title: 'Analysis', required: true, cols: [f('group', 'Group', 'select', { options: ['LABOUR', 'MATERIAL', 'EQUIPMENT', 'OTHER'], def: 'MATERIAL' }),
+      f('item', 'Item', 'text', { req: true }), f('unit', 'Unit', 'text'), f('qty', 'Quantity', 'number'), f('rate', 'Rate', 'money'), f('amount', 'Amount', 'money')] } },
   { key: 'project.progress', title: 'Progress reports / IPC (running bills)', one: 'progress report / IPC', series: 'PRG', labelField: 'ipcNo', statuses: ['DRAFT', 'SUBMITTED', 'APPROVED'],
     help: 'Choose the project and its whole BOQ loads as a running bill. Enter only the quantity for this bill (or the up-to-date quantity from the measurement book) and remarks — rates come from the BOQ and cannot be changed here. A minus quantity corrects an earlier bill. Only SUBMITTED and APPROVED bills count as "previous" and in the S-curve and summaries.', fields: [
     f('project', 'Project', 'ref', { ref: 'project', req: true, list: true }),
@@ -354,7 +375,8 @@ export const MENUS: MenuDef[] = [
   { id: 'project.schedule', title: 'Work Schedule and Project Period', about: 'Work programme and extensions of time.', tabs: [E('project.activity'), E('project.eot')] },
   { id: 'project.material-plan', title: 'Raw Material Allocation Planning', about: 'Materials needed = BOQ quantity × norm; compare with what was issued and raise a requisition for the balance.', tabs: [P('material-plan', 'Material plan', projectParam)] },
   { id: 'project.scurve', title: 'Variance Chart / S-Curve', about: 'Planned progress (work schedule) against actual progress (progress reports).', tabs: [P('scurve', 'S-curve', projectParam)] },
-  { id: 'project.progress', title: 'Progress Report Management', about: 'Quantities done per BOQ item; at completion they become the experience certificate.', tabs: [E('project.progress'), P('progress', 'BOQ progress summary', projectParam)] },
+  { id: 'project.progress', title: 'Progress Report Management', about: 'Quantities done per BOQ item; at completion they become the experience certificate.', tabs: [E('project.progress'), P('progress', 'BOQ progress summary', projectParam),
+    P('ssf-ipc', 'SSF check for a running bill (GCC 48.1)', [{ k: 'ipc', label: 'Running bill (IPC)', ref: 'project.progress', req: true }])] },
   { id: 'project.daily-report', title: 'Daily Site Reporting', about: 'Daily site diary — weather, manpower, equipment, issues and material use, per project, per day.', tabs: [E('project.dailyReport')] },
   { id: 'bolpatra.litigation', title: 'Litigation History', about: 'Pending and resolved court / arbitration cases, per company — part of the bidder profile.', tabs: [E('bolpatra.litigation')] },
   { id: 'bolpatra.bidder-profile', title: 'Bidder Profile', about: 'One place for a company\'s whole qualification picture — staff, equipment, financials and litigation — for Bolpatra bid preparation.', tabs: [P('bidder-profile', 'Bidder profile', companyParam)] },
@@ -363,6 +385,7 @@ export const MENUS: MenuDef[] = [
   // under Procurement & Inventory, but is kept with its own contractors rather than a separate menu).
   { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders, bills, and materials issued to them from the site warehouse.', tabs: [E('project.petty'), E('project.workorder'), E('project.pettybill'), E('project.petty-issue'), P('petty-materials', 'Issued per contractor')] },
   { id: 'project.site-warehouse', title: 'Site Warehouse Management', about: 'The same warehouses and stock as Procurement & Inventory.', tabs: stockTabs },
+  { id: 'project.rates', title: 'District Rate Books and Rate Analyses', about: 'District rates (labour, materials, equipment, transport) per fiscal year, and the rate analyses made from the norms. Make new analyses on the Rate Analysis page.', tabs: [E('project.ratebook'), E('project.rateanalysis')] },
   { id: 'project.norms', title: 'Norms Ratio Management', about: 'Material and labour norms per work item.', tabs: [E('project.norm')], superAdminOnly: true },
   { id: 'bank.loans', title: 'Loan Management and Amortization', about: 'Loans, repayments and the amortization schedule.', tabs: [E('bank.loan'), P('amortization', 'Amortization schedule', [{ k: 'loan', label: 'Loan', ref: 'bank.loan', req: true }])] },
   { id: 'bank.lc', title: 'LC Management — at Sight, Discounted, Usance', about: 'Letters of credit with margin, expiry and payment due dates.', tabs: [E('bank.lc')] },
@@ -384,6 +407,7 @@ export const REPORT_MODULE: Record<string, string> = {
   amortization: 'bank', finance: 'bank', 'bank-loan': 'bank',
   'bidder-profile': 'bolpatra',
   'ssf-statement': 'hr',
+  'ssf-ipc': 'project',
 };
 /** documents that move stock */
 export const STOCK_ENTITIES = ['proc.grn', 'proc.transfer', 'proc.dispatch', 'proc.return', 'project.petty-issue'];

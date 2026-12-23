@@ -144,6 +144,37 @@ import { nptToday } from '../../core/nepal-time';
         } @else { <p class="help">Loading…</p> }
       </div>
 
+      <!-- Task 43: the 3:30 AM daily run -->
+      <div class="panel">
+        <h2>🌙 Daily check — 3:30 AM Nepal Time</h2>
+        <p class="help">Every night at 3:30 the server fetches the latest e-GP tenders into every workspace, reads the stated estimate of up to 40 already-read documents, gives every failed document of an open tender a new try, and tests the database (Supabase), file storage (Cloudflare R2), e-GP, this server (Render) and the web app. GitHub also checks the result at 4:15 and emails you if something is wrong.</p>
+        @if (dailyCheck(); as dc) {
+          @if (dc.last; as l) {
+            <div class="msg" [class.ok]="l.ok" [class.err]="l.ok === false">{{ l.ok ? '✅ All OK' : '⚠ Needs attention' }} — last run {{ l.finishedAt ? (l.finishedAt | date:'d MMM y, h:mm a') : 'still running…' }} ({{ l.trigger === 'manual' ? 'run by hand' : 'scheduled' }})</div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Part</th><th>Result</th><th class="num">Time</th></tr></thead>
+              <tbody>
+                <tr><td>Latest e-GP tenders</td><td>{{ l.tenders ? l.tenders.created + ' new tender(s) in ' + l.tenders.workspaces + ' workspace(s)' + (l.tenders.errors ? ' · ' + l.tenders.errors + ' error(s)' : '') : '—' }}</td><td></td></tr>
+                <tr><td>Failed documents retried</td><td>{{ l.retry ? l.retry.reset + ' given a new try (reading continues in the background)' : '—' }}</td><td></td></tr>
+                <tr><td>Stated estimates read again</td><td>{{ l.estimates ? l.estimates.checked + ' checked · ' + l.estimates.found + ' found · ' + l.estimates.added + ' row(s) added to check' : '—' }}</td><td></td></tr>
+                @for (p of healthParts(l); track p.k) {
+                  <tr><td>{{ p.label }}</td><td [class.bad]="!p.v.ok">{{ p.v.ok ? '✅' : '❌' }} {{ p.v.detail }}</td><td class="num">{{ p.v.ms != null ? p.v.ms + ' ms' : '' }}</td></tr>
+                }
+                @if (l.error) { <tr><td>Error</td><td class="bad">{{ l.error }}</td><td></td></tr> }
+              </tbody>
+            </table></div>
+          } @else { <p class="help">Not run yet — it runs on the first check after 3:30 AM, or press the button below.</p> }
+          @if (dc.recent?.length) {
+            <p class="help">Last days: @for (r of dc.recent; track r.date) { <span class="tag" [class.green]="r.ok" [class.red]="r.ok === false">{{ r.date }} {{ r.ok ? 'OK' : r.ok === false ? 'check' : '…' }}</span> }</p>
+          }
+          <div class="actions">
+            <button class="btn light" [disabled]="dailyBusy() || dc.running" (click)="dailyRun()">▶ Run the daily check now</button>
+            <button class="btn light" (click)="loadDaily()">Refresh</button>
+          </div>
+          @if (dailyMsg()) { <div class="msg info">{{ dailyMsg() }}</div> }
+        } @else { <p class="help">Loading…</p> }
+      </div>
+
       <div class="panel">
         <h2>Billing</h2>
         @if (billing(); as b) {
@@ -344,6 +375,8 @@ import { nptToday } from '../../core/nepal-time';
     }
   `,
   styles: [UI_STYLES, `
+    .msg.ok { background: #ecfdf5; color: #065f46; } .msg.err { background: #fef2f2; color: #991b1b; } td.bad { color: #b91c1c; }
+    .tag.green { background: #dcfce7; color: #166534; } .tag.red { background: #fee2e2; color: #991b1b; }
     .stat { background: #f8f9fa; border-radius: 8px; padding: 12px 14px; }
     .stat span { display: block; font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: .03em; }
     .stat strong { font-size: 22px; color: #0a1f3d; }
@@ -460,6 +493,7 @@ export class AdminPage {
 
   async refresh() {
     this.loadReader();
+    this.loadDaily();
     try {
       const [tenants, stats, billing, plans] = await Promise.all([
         this.data.adminTenants(), this.data.adminStats(), this.data.adminBilling(), this.data.adminPlans(),
@@ -563,6 +597,23 @@ export class AdminPage {
       setTimeout(() => this.loadReader(), 4000);
     } catch (e: any) { this.readerMsg.set('Could not start: ' + (e?.error?.message ?? e?.message ?? 'unknown error')); }
     this.readerBusy.set(false);
+  }
+
+  // Task 43: daily 3:30 AM check card
+  dailyCheck = signal<any>(null);
+  dailyBusy = signal(false);
+  dailyMsg = signal('');
+  private static HEALTH_LABEL: Record<string, string> = { database: 'Database (Supabase)', storage: 'File storage (Cloudflare R2)', egp: 'e-GP (bolpatra.gov.np)', server: 'API server (Render)', web: 'Web app (cPanel)' };
+  healthParts(l: any) { return Object.entries(l?.health ?? {}).map(([k, v]) => ({ k, v: v as any, label: AdminPage.HEALTH_LABEL[k] ?? k })); }
+  async loadDaily() { try { const r = await this.data.dailyCheck(); this.dailyCheck.set(r?.allowed ? r : null); } catch { this.dailyCheck.set(null); } }
+  async dailyRun() {
+    this.dailyBusy.set(true);
+    try {
+      const r = await this.data.dailyCheckRun();
+      this.dailyMsg.set(r?.started ? 'Started — it takes a few minutes (tender sync, up to 40 documents, health tests). Press Refresh later.' : r?.running ? 'Already running.' : 'Could not start.');
+      setTimeout(() => this.loadDaily(), 8000);
+    } catch (e: any) { this.dailyMsg.set('Could not start: ' + (e?.error?.message ?? e?.message ?? 'unknown error')); }
+    this.dailyBusy.set(false);
   }
 
   async toggleActive(tenant: any) {

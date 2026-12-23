@@ -11,6 +11,8 @@ export const REQUIREMENT_KINDS = [
   // Task 32 added BID_DOC_FEE to the Reader but not here, so saving a document that states a
   // bid document fee was refused with "unknown kind" — fixed Task 34.
   'BID_DOC_FEE',
+  // Task 43: the estimated amount the notice itself states (IFB clause 1)
+  'COST_ESTIMATE',
 ] as const;
 const MAX_ROWS = 200;
 

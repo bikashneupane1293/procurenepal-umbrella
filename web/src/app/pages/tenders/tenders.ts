@@ -402,7 +402,7 @@ const CRITERIA_FIELDS: { key: string; label: string; help: string; kind: 'num' |
                       Cost estimate: <strong>NRs {{ lakhFmt(t.boqAmount) }}</strong> <span class="tag green">CONFIRMED</span>
                     } @else if (t.estimate; as e) {
                       Est. (excl. VAT): <strong class="amt">NRs {{ lakhFmt(e.amountExclVatNPR) }}</strong>
-                      · <span class="assumed-tag">ESTIMATED / ASSUMED</span>
+                      · @if (e.signals?.[0]?.source === 'STATED') { <span class="tag green" title="Stated in the invitation for bids">STATED IN NOTICE</span> } @else { <span class="assumed-tag">ESTIMATED / ASSUMED</span> }
                       · <span class="conf" [class.high]="e.confidence === 'high'" [class.low]="e.confidence === 'low'" [title]="e.note">{{ confLabel(e.confidence) }}</span>
                     } @else {
                       <span class="help">Estimate: bidding document not read yet — it is read automatically (tracked tenders first)</span>

@@ -103,9 +103,9 @@ interface JvRow { companyId: string; share: number | null; }
       <!-- Task 34 (Dec 16): ESTIMATED / ASSUMED amount with its working, one row per PPMO rule. -->
       @if (t.boqAmount == null && t.estimate; as e) {
         <div class="panel no-print est-panel">
-          <h2>Estimated amount (excluding VAT) <span class="est-tag">ESTIMATED / ASSUMED</span></h2>
+          <h2>Estimated amount (excluding VAT) @if (e.signals?.[0]?.source === 'STATED') { <span class="est-tag stated">STATED IN NOTICE</span> } @else { <span class="est-tag">ESTIMATED / ASSUMED</span> }</h2>
           <div class="est-big">NRs {{ estLakh(e.amountExclVatNPR) }} <span class="est-conf" [class.high]="e.confidence === 'high'" [class.low]="e.confidence === 'low'">{{ estConf(e.confidence) }}</span></div>
-          <p class="help">Likely range NRs {{ estLakh(e.lowNPR) }} – {{ estLakh(e.highNPR) }}. {{ e.note }} Worked back from the amounts this bidding document states, using the PPMO Standard Bidding Document guidance notes — not the procuring entity's own estimate.</p>
+          <p class="help">Likely range NRs {{ estLakh(e.lowNPR) }} – {{ estLakh(e.highNPR) }}. {{ e.note }} @if (e.signals?.[0]?.source !== 'STATED') { Worked back from the amounts this bidding document states, using the PPMO Standard Bidding Document guidance notes — not the procuring entity's own estimate. }</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th>From</th><th class="num">Stated (NRs)</th><th class="num">Implied estimate (NRs)</th><th>PPMO rule</th></tr></thead>
@@ -493,6 +493,7 @@ interface JvRow { companyId: string; share: number | null; }
   styles: [UI_STYLES, `
     /* Task 34 — estimated amount panel */
     .est-panel h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .est-tag.stated { background: #dcfce7; color: #166534; }
     .est-tag { font-size: 11px; font-weight: 700; color: #b45309; background: #fff4e0; border: 1px solid #f0d9a6; border-radius: 4px; padding: 2px 6px; }
     .est-big { font-size: 26px; font-weight: 700; color: #b45309; }
     .est-conf { font-size: 13px; font-weight: 700; color: #b45309; margin-left: 8px; }

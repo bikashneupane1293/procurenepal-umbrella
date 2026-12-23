@@ -88,6 +88,9 @@ export class DataService {
   adminStats(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/stats`)); }
   egpReaderAdmin(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/egp/reader-admin`)); }
   egpReaderAdminRun(retryFailed: boolean): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/egp/reader-admin/run`, { retryFailed })); }
+  // Task 43: the 3:30 AM daily check
+  dailyCheck(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/egp/daily-check`)); }
+  dailyCheckRun(): Promise<any> { return firstValueFrom(this.http.post<any>(`${API_URL}/egp/daily-check/run`, {})); }
   adminBilling(): Promise<any> { return firstValueFrom(this.http.get<any>(`${API_URL}/admin/billing`)); }
 
   // ---------- Companies ----------

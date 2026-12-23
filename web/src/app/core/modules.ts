@@ -109,6 +109,9 @@ export const MENU: MenuModule[] = [
       erp('project.reporting', 'Overall Project Reporting', 'Portfolio dashboard across projects.', ['project.progress', 'bank.finance']),
       erp('project.petty', 'Petty Contractor Management', 'Petty contractors, work orders, bills, and materials issued to them (Petty Contractor Inventory is now a tab here).', ['project.boq', 'bank.finance', 'proc.site-warehouse']),
       erp('project.site-warehouse', 'Site Warehouse Management', 'Integrated with Procurement — the same site warehouses and stock.', ['proc.site-warehouse']),
+      // Task 43: Rate Analysis from the 2083 norms × district rates (DUDBC / DoR practice: overhead 15 %, VAT 13 %)
+      { id: 'project.rate-analysis', label: 'Rate Analysis', route: '/rate-analysis', status: 'built', sameAccessAs: 'project.rates', about: 'Pick a work item from the 2083 norms (Building, Road & Bridge, Irrigation, Water Supply, Trail Bridge), apply district rates, add overhead and VAT, save and export to Excel.', links: ['project.rates', 'project.boq'] },
+      erp('project.rates', 'District Rate Books', 'District rates of labour, materials, equipment and transport per fiscal year (DAO rate list or your own), and saved rate analyses.', ['project.rate-analysis']),
       { ...erp('project.norms', 'Norms Ratio Management', 'Material and labour norms per BOQ item (DoR / DUDBC norms).', ['project.boq', 'project.material-plan']), superAdminOnly: true },
     ],
   },

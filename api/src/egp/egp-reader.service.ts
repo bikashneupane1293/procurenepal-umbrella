@@ -35,7 +35,7 @@ const RETRY_AFTER_MS = 2 * 86_400_000;
 const MAX_ATTEMPTS = 3;
 
 type Cached = { status: 'ok' | 'scanned' | 'nodoc' | 'failed' | 'unavailable'; at: string; attempts: number; doc?: string; pages?: number; rows?: any[]; error?: string;
-  stored?: string; storedAt?: string; bytes?: number };
+  stored?: string; storedAt?: string; bytes?: number; estChecked?: string; ocr?: boolean };
 
 /** e-GP file title → a safe object name. */
 export const docKey = (egpId: string, title: string) =>
@@ -302,18 +302,93 @@ export class EgpReaderService {
   /** Task 39: Super Admin "read now" — optionally give failed documents another chance first. */
   async adminRun(user: any, retryFailed: boolean) {
     if (user?.role !== 'SUPER_ADMIN') return { started: false };
-    let reset = 0;
-    if (retryFailed) {
-      for (const s of await this.prisma.platformSetting.findMany({ where: { key: { startsWith: KEY } }, select: { key: true, value: true } })) {
-        const v: any = s.value;
-        if (v?.status !== 'failed' && v?.status !== 'unavailable') continue;
-        await this.prisma.platformSetting.update({ where: { key: s.key }, data: { value: { ...v, attempts: 0, at: new Date(0).toISOString() } } });
-        reset++;
-      }
-    }
+    const reset = retryFailed ? await this.resetFailed() : 0;
     this.pausedUntil = 0;
     this.kick();
     return { started: true, reset };
+  }
+
+  /** Task 43: give every failed / unavailable document of an OPEN tender a fresh set of attempts
+   *  (used by the daily 3:30 AM run and by "Retry failed"). Documents of closed tenders are left alone. */
+  async resetFailed(): Promise<number> {
+    const open = new Set((await this.prisma.tender.findMany({ where: { egpId: { not: null }, deadlineDate: { gt: new Date() } }, select: { egpId: true } }) as any[]).map((t) => t.egpId));
+    let reset = 0;
+    for (const s of await this.prisma.platformSetting.findMany({ where: { key: { startsWith: KEY } }, select: { key: true, value: true } })) {
+      const v: any = s.value;
+      if (v?.status !== 'failed' && v?.status !== 'unavailable') continue;
+      if (!open.has(s.key.slice(KEY.length))) continue;
+      if (/too large/i.test(v?.error ?? '')) continue; // retrying won't change the size
+      await this.prisma.platformSetting.update({ where: { key: s.key }, data: { value: { ...v, attempts: 0, at: new Date(0).toISOString() } } });
+      reset++;
+    }
+    return reset;
+  }
+
+  /** Task 43: documents read before the Reader knew the stated estimate ("The estimated amount for the
+   *  works is NRs …") — read their first pages again, from our stored copy when we have one, and ADD a
+   *  COST_ESTIMATE row (to check) to each workspace's tender that doesn't have one. Nothing is removed or
+   *  overwritten. Open tenders only; single-envelope works first; at most `limit` documents per call. */
+  async backfillEstimates(limit = 40): Promise<{ checked: number; found: number; added: number }> {
+    if (!this.enabled() || this.paused()) return { checked: 0, found: 0, added: 0 };
+    const open: any[] = await this.prisma.tender.findMany({
+      where: { egpId: { not: null }, deadlineDate: { gt: new Date() } },
+      select: { egpId: true, envelopeProcedure: true, procurementCategory: true },
+    });
+    const rank = new Map<string, number>();
+    for (const t of open) rank.set(t.egpId, Math.max(rank.get(t.egpId) ?? 0, (/single/i.test(t.envelopeProcedure ?? '') ? 2 : 0) + (/works/i.test(t.procurementCategory ?? '') ? 1 : 0)));
+    const todo: { egpId: string; c: Cached }[] = [];
+    for (const s of await this.prisma.platformSetting.findMany({ where: { key: { in: [...rank.keys()].map((id) => KEY + id) } }, select: { key: true, value: true } })) {
+      const c: any = s.value;
+      if (c?.status !== 'ok' || c.estChecked || c.ocr) continue;
+      if ((c.rows ?? []).some((r: any) => r.kind === 'COST_ESTIMATE')) continue;
+      todo.push({ egpId: s.key.slice(KEY.length), c });
+    }
+    todo.sort((a, b) => (rank.get(b.egpId)! - rank.get(a.egpId)!) || Number(this.storedFresh(b.c)) - Number(this.storedFresh(a.c)));
+    let checked = 0, found = 0, added = 0;
+    for (const { egpId, c } of todo.slice(0, limit)) {
+      if (this.paused()) break;
+      let bytes: Buffer | null = this.storedFresh(c) ? await this.fromStore(c) : null;
+      try {
+        if (!bytes) {
+          const e = await this.egp.detail(egpId);
+          const doc = pickBiddingDoc(e.documents);
+          if (!doc || (doc.sizeBytes && doc.sizeBytes > MAX_READ_BYTES)) { await this.markEst(egpId, c, null); checked++; continue; }
+          bytes = (await this.egp.downloadDoc(doc, MAX_READ_BYTES)).bytes;
+          await sleep(READ_GAP_MS);
+        }
+        const pdf = await pdfBytesToText(new Uint8Array(bytes), 25);
+        const row = pdf.scanned ? null : extractRequirements(pdf.text).find((r: any) => r.kind === 'COST_ESTIMATE') ?? null;
+        const saved = row ? { kind: row.kind, label: String(row.label).slice(0, 300), data: row.data, sourceText: row.sourceText ? String(row.sourceText).slice(0, 1000) : null, confidence: Math.max(0, Math.min(1, Number(row.confidence) || 0)) } : null;
+        await this.markEst(egpId, c, saved);
+        checked++;
+        if (saved) { found++; added += await this.addRow(egpId, saved); }
+      } catch (err: any) {
+        const msg = String(err?.message ?? err);
+        if (egpDown(msg)) { this.pausedUntil = Date.now() + PAUSE_MS; break; }
+        await this.markEst(egpId, c, null);
+        checked++;
+      }
+    }
+    if (checked) this.log.log(`estimate backfill: ${checked} document(s) checked, ${found} stated estimate(s) found, ${added} row(s) added`);
+    return { checked, found, added };
+  }
+
+  private async markEst(egpId: string, c: Cached, row: any | null) {
+    const value: any = { ...c, estChecked: new Date().toISOString(), rows: row ? [...(c.rows ?? []), row] : c.rows };
+    await this.prisma.platformSetting.update({ where: { key: KEY + egpId }, data: { value } });
+  }
+
+  /** Add one requirement row to every workspace tender with this e-GP id that doesn't have that kind yet. */
+  private async addRow(egpId: string, row: any): Promise<number> {
+    const tenders: any[] = await this.prisma.tender.findMany({ where: { egpId }, select: { id: true, tenantId: true, requirements: { select: { kind: true } } } as any });
+    let n = 0;
+    for (const t of tenders) {
+      if ((t.requirements ?? []).some((r: any) => r.kind === row.kind)) continue;
+      await this.prisma.tenderRequirement.create({ data: { tenantId: t.tenantId, tenderId: t.id, kind: row.kind, label: row.label, data: row.data,
+        sourceText: row.sourceText, confidence: row.confidence, sortOrder: 99, needsVerification: true } });
+      n++;
+    }
+    return n;
   }
 
   /** Status for one tender (for the "+ Track" / tender page): read, waiting, scanned, … */

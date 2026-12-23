@@ -236,6 +236,7 @@ export class ErpFlowService {
       case 'doc-expiry': return this.docExpiry(user);
       case 'bidder-profile': return this.bidderProfile(user, need('company', 'company'));
       case 'ssf-statement': return this.ssfStatement(user, need('payroll', 'payroll month'));
+      case 'ssf-ipc': return this.ssfIpc(user, need('ipc', 'running bill (IPC)'));
       case 'petty-materials': return this.pettyMaterials(user);
       case 'amortization': return this.amortization(user, need('loan', 'loan'));
       case 'finance': return this.finance(user);
@@ -342,6 +343,64 @@ export class ErpFlowService {
         note: 'Only documents with an expiry date entered on Document Management are shown here.' }] };
   }
 
+  /** Task 43: for one payroll — SSF due vs deposited, and lines paid to bank accounts (GCC 48.1 / 48.2). */
+  private ssfMatch(p: any) {
+    const d = p.data ?? {}, lines: any[] = p.lines ?? [];
+    const due = r2(lines.reduce((s2, l) => s2 + num(l.ssfEmployee) + num(l.ssfEmployer), 0));
+    const deposited = d.ssfDepositedAmount == null || d.ssfDepositedAmount === '' ? 0 : r2(num(d.ssfDepositedAmount));
+    const diff = r2(deposited - due);
+    const ssfOk = !!deposited && Math.abs(diff) <= 1;
+    const unpaid = lines.filter((l) => !l.payDate).length;
+    const todo: string[] = [];
+    if (!deposited) todo.push(`deposit SSF ${money(due)} and enter the voucher amount on the payroll`);
+    else if (!ssfOk) todo.push(diff < 0 ? `SSF short by ${money(-diff)} — deposit the balance` : `SSF voucher is ${money(diff)} more than due — check the voucher`);
+    if (unpaid) todo.push(`enter the bank payment date on ${unpaid} payroll line(s)`);
+    if (!d.bankStatementRef) todo.push('enter the salary bank statement / transfer voucher reference');
+    return {
+      due, deposited, diff, ssfOk, unpaid, todo, ready: ssfOk && !unpaid && !!d.bankStatementRef,
+      ssfText: !deposited ? `${money(due)} due (31% of basic earned)` : ssfOk ? `matches the ${money(due)} due${d.ssfDepositDate ? ' · deposited ' + d.ssfDepositDate : ''}` : `${money(due)} due — difference ${money(diff)}`,
+      bankText: `${lines.length - unpaid} of ${lines.length} paid${d.bankStatementRef ? ' · statement ' + d.bankStatementRef : ''}`,
+    };
+  }
+
+  /** Task 43: before submitting a running bill — the payrolls of this project for the bill's period, with SSF due
+   *  vs deposited and bank payments (SBD GCC 48.1: the Annex-2 statement and the bank statement go with each
+   *  monthly statement; GCC 48.2: the PM verifies them; unpaid amounts may be deducted and paid directly). */
+  private async ssfIpc(user: ErpUser, ipcId: string): Promise<Report> {
+    const t = user.tenantId;
+    const ipc = await this.rec(user, 'project.progress', ipcId);
+    const d = ipc.data ?? {};
+    const to = d.periodTo || d.date || new Date().toISOString().slice(0, 10);
+    const from = d.periodFrom || new Date(+new Date(to) - 62 * 86_400_000).toISOString().slice(0, 10);
+    const payrolls = (await this.erp.raw(t, 'hr.payroll'))
+      .filter((p: any) => p.data?.project === d.project && p.status !== 'CANCELLED')
+      .filter((p: any) => (p.data?.toDate ?? '') >= from && (p.data?.fromDate ?? '9999') <= to)
+      .sort((a: any, b: any) => String(a.data?.fromDate).localeCompare(String(b.data?.fromDate)));
+    const rows = payrolls.map((p: any) => {
+      const m = this.ssfMatch(p);
+      return { month: p.data?.month ?? '', period: `${p.data?.fromDate ?? ''} → ${p.data?.toDate ?? ''}`, workers: (p.lines ?? []).length,
+        net: r2((p.lines ?? []).reduce((s2: number, l: any) => s2 + num(l.net), 0)), due: m.due, deposited: m.deposited || '—',
+        voucher: [p.data?.ssfVoucherNo, p.data?.ssfDepositDate].filter(Boolean).join(' · ') || '—',
+        bank: m.bankText, status: m.ready ? '✅ Ready' : '⚠ ' + m.todo.join('; '), _tone: m.ready ? '' : 'warn' };
+    });
+    const ready = rows.length > 0 && rows.every((r: any) => !r._tone);
+    const totDue = r2(rows.reduce((s2: number, r: any) => s2 + num(r.due), 0));
+    const totDep = r2(rows.reduce((s2: number, r: any) => s2 + num(r.deposited === '—' ? 0 : r.deposited), 0));
+    if (rows.length) rows.push({ month: 'Total', period: '', workers: rows.reduce((s2: number, r: any) => s2 + r.workers, 0), net: r2(rows.reduce((s2: number, r: any) => s2 + num(r.net), 0)), due: totDue, deposited: totDep, voucher: '', bank: '', status: '', _total: true } as any);
+    return {
+      title: `SSF check for running bill ${d.ipcNo ?? ''} (${from} to ${to})`,
+      note: 'SBD for Works (Revised December 2026), GCC 48.1: with each monthly statement (running bill) submit the self-certified Annex-2 statement and the bank statement(s) showing remuneration paid and SSF deposited for the preceding period. GCC 48.2: the Project Manager verifies them before certifying. If they are not paid or deposited, the Employer may deduct the amount and pay the worker or the SSF directly. Open Payroll Setup → SSF monthly statement to print Annex-2 for each month below.',
+      cards: [
+        { label: 'Payroll months in this period', value: rows.filter((r: any) => !r._total).length, tone: rows.length ? '' : 'warn', hint: rows.length ? `${from} to ${to}` : 'no payroll of this project in the bill period — add it in Payroll Setup (Contract / project field)' },
+        { label: 'SSF due (31%)', value: money(totDue) },
+        { label: 'SSF deposited', value: money(totDep), tone: Math.abs(totDep - totDue) <= 1 ? '' : 'warn', hint: Math.abs(totDep - totDue) <= 1 ? 'matches' : `difference ${money(r2(totDep - totDue))}` },
+        { label: 'Ready to submit with the bill?', value: ready ? 'Yes' : 'Not yet', tone: ready ? '' : 'warn' },
+      ],
+      tables: [{ title: 'Payrolls of this project in the bill period', columns: [c('month', 'Month'), c('period', 'Period'), c('workers', 'Workers', true), c('net', 'Paid to bank (net)', true), c('due', 'SSF due', true), c('deposited', 'SSF deposited', true), c('voucher', 'Voucher / date'), c('bank', 'Bank payments'), c('status', 'Status')], rows,
+        note: 'Payrolls are matched by the "Contract / project" field on each payroll.' }],
+    };
+  }
+
   /** Task 37: SBD (Revised December 2026) Section IX Annex-2 — "Integrated Monthly Statement of Workers,
    *  Remuneration, and Social Security Contributions" [GCC 9A.4 / 39.1], filled from a payroll, with the
    *  SSF 31% split (ssf.gov.np: employee 10% PF + 1% SST; employer 10% PF + 8.33% gratuity + 1.67%
@@ -400,9 +459,13 @@ export class ErpFlowService {
     for (const k of ['basic', 'ePf', 'eSst', 'eTot', 'rPf', 'rGr', 'rAdd', 'rTot', 'total']) tot[k] = r2(split.reduce((s, r) => s + num(r[k]), 0));
     split.push(tot);
     const eTot = sum(({ l }) => num(l.ssfEmployee)), rTot = sum(({ l }) => num(l.ssfEmployer));
+    // Task 43: match what is due with what was paid and deposited (GCC 48.1/48.2 — the PM verifies this before certifying the bill)
+    const m = this.ssfMatch(p);
+    const ref = /9B\.4|39\.1/.test(String(d.sbdVersion ?? '')) ? { list: 'GCC 9B.4', pay: 'GCC 39.1' } : { list: 'GCC 33A.4', pay: 'GCC 48.1' };
+    for (const row of details) if (!(row as any)._total) (row as any).ssf = m.deposited ? (row as any).ssf : `${Number((row as any).ssf).toLocaleString('en-IN')} — due, not deposited yet`;
     return {
       title: `Annex-2: Integrated Monthly Statement of Workers, Remuneration, and Social Security Contributions — ${d.month ?? ''}`,
-      note: '[GCC 9A.4 and GCC 39.1 — PPMO SBD for Works, Revised December 2026] Submit with each running bill, with the bank statements and SSF deposit vouchers. Calculated from this payroll; check names, IDs and dates before signing.',
+      note: `[${ref.list} and ${ref.pay} — PPMO SBD for Works, Revised December 2026] Submit with each running bill, with the bank statements and SSF deposit vouchers. Calculated from this payroll; check names, IDs and dates before signing.`,
       cards: [
         { label: 'Workers', value: people.length, hint: `${newly} new · ${left} left` },
         { label: 'Paid to bank accounts', value: money(sum(({ l }) => num(l.net))) },
@@ -410,6 +473,9 @@ export class ErpFlowService {
         { label: `SSF from employer (${erPct}%)`, value: money(rTot) },
         { label: 'SSF to deposit', value: money(r2(eTot + rTot)), hint: `${r2(empPct + erPct)}% of basic salary earned` },
         { label: 'Below GoN minimum', value: below, tone: below ? 'warn' : '', hint: below ? 'see the Minimum wage check column in the payroll' : 'all lines meet the minimum' },
+        { label: 'SSF deposited (voucher)', value: m.deposited ? money(m.deposited) : 'Not entered', tone: m.ssfOk ? '' : 'warn', hint: m.ssfText },
+        { label: 'Paid to bank accounts', value: m.unpaid ? `${m.unpaid} line(s) without a payment date` : 'All lines dated', tone: m.unpaid ? 'warn' : '', hint: m.bankText },
+        { label: 'Ready for the running bill?', value: m.ready ? 'Yes' : 'Not yet', tone: m.ready ? '' : 'warn', hint: m.ready ? `remuneration paid and SSF deposited — attach the voucher${d.ssfVoucherNo ? ' ' + d.ssfVoucherNo : ''} and bank statement` : m.todo.join('; ') },
       ],
       tables: [
         { title: '(a) General Information', columns: [c('item', 'Item'), c('value', 'Details')], rows: general },
@@ -421,7 +487,7 @@ export class ErpFlowService {
           { text: 'I/We hereby declare that the information stated above is true, complete, and accurate. All workers, employees, and other personnel engaged in the Works—from daily-wage workers to senior technical and managerial personnel—have been paid remuneration through their respective bank accounts at rates not less than the minimum remuneration determined by the Government of Nepal in accordance with prevailing law (or the higher full rate specified in the approved cost estimate or Contract, where applicable); no amount has been demanded back, recovered in cash, or clawed back from any worker through any informal arrangement or otherwise; and the prescribed Social Security Fund contributions have been duly deposited.' },
           { text: 'Authorized Representative of the Contractor —  Name: ' + dash + '   Designation: ' + dash },
           { text: 'Signature: ' + dash + '   Official Seal / Stamp: ' + dash + '   Date: ' + dash },
-        ], note: 'Note: Attach copies of the corresponding bank statement(s) / transfer vouchers evidencing payment of remuneration to workers\' bank accounts and Social Security Fund contribution deposit receipts/vouchers for the preceding period in accordance with GCC 39.1.' },
+        ], note: `Note: Attach copies of the corresponding bank statement(s) / transfer vouchers evidencing payment of remuneration to workers' bank accounts and Social Security Fund contribution deposit receipts/vouchers for the preceding period in accordance with ${ref.pay}.` },
       ],
     };
   }

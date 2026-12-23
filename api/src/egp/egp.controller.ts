@@ -4,13 +4,16 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ModuleGuard, RequireModule } from '../access/module.guard';
 import { EgpService } from './egp.service';
 import { EgpReaderService } from './egp-reader.service';
+import { EgpDailyService } from './egp-daily.service';
+import { EgpAutoImportService } from './egp-auto-import.service';
 
 // Task 18 — public e-GP tenders: browse, preview, import into the workspace
 @Controller('egp')
 @UseGuards(JwtAuthGuard, ModuleGuard)
 @RequireModule('bolpatra')
 export class EgpController {
-  constructor(private readonly egp: EgpService, private readonly reader: EgpReaderService) {}
+  constructor(private readonly egp: EgpService, private readonly reader: EgpReaderService,
+    private readonly daily: EgpDailyService, private readonly auto: EgpAutoImportService) {}
 
   @Get('tenders')
   list(@Query() q: any) {
@@ -49,6 +52,18 @@ export class EgpController {
   @Post('reader-admin/run')
   readerAdminRun(@CurrentUser() u: any, @Body() body: any) {
     return this.reader.adminRun(u, !!body?.retryFailed);
+  }
+
+  /** Task 43: Super Admin — the 3:30 AM daily check (tenders, estimates, retry failed, health). */
+  @Get('daily-check')
+  dailyCheck(@CurrentUser() u: any) {
+    return this.daily.status(u);
+  }
+
+  @Post('daily-check/run')
+  dailyCheckRun(@CurrentUser() u: any) {
+    if (u?.role !== 'SUPER_ADMIN') return { started: false };
+    return this.auto.dailyNow();
   }
 
   @Post('import')

@@ -37,6 +37,7 @@ export const routes: Routes = [
       { path: 'projects', canActivate: [moduleGuard], loadComponent: () => import('./pages/projects/projects').then((m) => m.ProjectsPage) },
       { path: 'projects/:id', canActivate: [moduleGuard], loadComponent: () => import('./pages/projects/project-detail').then((m) => m.ProjectDetailPage) },
       { path: 'boq', canActivate: [moduleGuard], data: { boq: true }, loadComponent: () => import('./pages/projects/projects').then((m) => m.ProjectsPage) },
+      { path: 'rate-analysis', canActivate: [moduleGuard], loadComponent: () => import('./pages/rate-analysis/rate-analysis').then((m) => m.RateAnalysisPage) },
       { path: 'm/:menuId', canActivate: [moduleGuard], loadComponent: () => import('./pages/erp/erp-page').then((m) => m.ErpPage) },
       { path: 'fuel-entry', canActivate: [moduleGuard], loadComponent: () => import('./pages/fuel-entry/fuel-entry').then((m) => m.FuelEntryPage) },
       { path: 'bid-calendar', canActivate: [moduleGuard], loadComponent: () => import('./pages/bid-calendar/bid-calendar').then((m) => m.BidCalendarPage) },

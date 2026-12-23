@@ -56,3 +56,31 @@ describe('estimateForTender', () => {
     expect(estimateForTender({ reqBidCapacity: '41000000' }, [])!.signals[0].source).toBe('BID_CAPACITY');
   });
 });
+
+// Task 43: the amount the IFB states wins; single-envelope works never show more than NRs 2 crore
+describe('stated estimate and single-envelope limit (Task 43)', () => {
+  it('uses the estimated amount stated in the notice as it is', () => {
+    const e = estimateFromAmounts({ statedNPR: 4_567_890, bidSecurityNPR: 140_000 })!;
+    expect(e.amountExclVatNPR).toBe(4_567_890);
+    expect(e.confidence).toBe('high');
+    expect(e.signals[0].source).toBe('STATED');
+  });
+
+  it('reads the stated amount from a COST_ESTIMATE row first', () => {
+    const e = estimateForTender({ bidSecurityAmount: 140000, envelopeProcedure: 'SINGLE', procurementCategory: 'Works' },
+      [{ kind: 'COST_ESTIMATE', data: { amountNPR: 5_000_000 } }])!;
+    expect(e.amountExclVatNPR).toBe(5_000_000);
+  });
+
+  it('sets aside a bid security implying more than NRs 2 crore on a single-envelope works tender', () => {
+    expect(estimateFromAmounts({ bidSecurityNPR: 2_700_000, envelope: 'SINGLE', category: 'Works' })).toBeNull();
+    const e = estimateFromAmounts({ bidSecurityNPR: 2_700_000, similarNPR: 4_000_000, envelope: 'SINGLE', category: 'Works' })!;
+    expect(e.amountExclVatNPR).toBe(10_000_000);
+    expect(e.note).toMatch(/2 crore/);
+  });
+
+  it('keeps large amounts for two-envelope tenders and for goods', () => {
+    expect(estimateFromAmounts({ bidSecurityNPR: 2_700_000, envelope: 'TWO_ENVELOPE', category: 'Works' })!.amountExclVatNPR).toBe(108_000_000);
+    expect(estimateFromAmounts({ bidSecurityNPR: 1_700_000, envelope: 'SINGLE', category: 'Goods' })!.amountExclVatNPR).toBe(68_000_000);
+  });
+});
