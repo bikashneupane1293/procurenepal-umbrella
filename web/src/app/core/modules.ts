@@ -13,8 +13,10 @@ export interface MenuItem {
   links?: string[];
   /** same access as another item (a second screen for the same data, e.g. phone fuel entry) */
   sameAccessAs?: string;
-  /** hidden from every workspace user except the one platform Super Admin */
+  /** hidden from every workspace user except the one platform Super Admin — until the Super Admin makes it live */
   superAdminOnly?: boolean;
+  /** Task 43b: new menu — users see it only after the Super Admin makes it live */
+  testing?: boolean;
 }
 export interface MenuModule {
   key: string;
@@ -110,8 +112,8 @@ export const MENU: MenuModule[] = [
       erp('project.petty', 'Petty Contractor Management', 'Petty contractors, work orders, bills, and materials issued to them (Petty Contractor Inventory is now a tab here).', ['project.boq', 'bank.finance', 'proc.site-warehouse']),
       erp('project.site-warehouse', 'Site Warehouse Management', 'Integrated with Procurement — the same site warehouses and stock.', ['proc.site-warehouse']),
       // Task 43: Rate Analysis from the 2083 norms × district rates (DUDBC / DoR practice: overhead 15 %, VAT 13 %)
-      { id: 'project.rate-analysis', label: 'Rate Analysis', route: '/rate-analysis', status: 'built', sameAccessAs: 'project.rates', about: 'Pick a work item from the 2083 norms (Building, Road & Bridge, Irrigation, Water Supply, Trail Bridge), apply district rates, add overhead and VAT, save and export to Excel.', links: ['project.rates', 'project.boq'] },
-      erp('project.rates', 'District Rate Books', 'District rates of labour, materials, equipment and transport per fiscal year (DAO rate list or your own), and saved rate analyses.', ['project.rate-analysis']),
+      { id: 'project.rate-analysis', label: 'Rate Analysis', route: '/rate-analysis', status: 'built', sameAccessAs: 'project.rates', testing: true, about: 'Pick a work item from the 2083 norms (Building, Road & Bridge, Irrigation, Water Supply, Trail Bridge), apply district rates, add overhead and VAT, save and export to Excel.', links: ['project.rates', 'project.boq'] },
+      { ...erp('project.rates', 'District Rate Books', 'District rates of labour, materials, equipment and transport per fiscal year (DAO rate list or your own), and saved rate analyses.', ['project.rate-analysis']), testing: true },
       { ...erp('project.norms', 'Norms Ratio Management', 'Material and labour norms per BOQ item (DoR / DUDBC norms).', ['project.boq', 'project.material-plan']), superAdminOnly: true },
     ],
   },

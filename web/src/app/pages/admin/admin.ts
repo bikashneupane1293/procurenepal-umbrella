@@ -12,6 +12,8 @@ import { PricingAdmin } from './pricing-admin';
 import { WpiAdmin } from './wpi-admin';
 import { SbdAdmin } from './sbd-admin';
 import { nptToday } from '../../core/nepal-time';
+import { AccessService } from '../../core/access.service';
+import { MENU } from '../../core/modules';
 
 @Component({
   selector: 'app-admin',
@@ -144,6 +146,29 @@ import { nptToday } from '../../core/nepal-time';
         } @else { <p class="help">Loading…</p> }
       </div>
 
+      <!-- Task 43b: platform-wide live switches for modules and menus -->
+      <div class="panel">
+        <h2>🔓 Modules and menus for users</h2>
+        <p class="help">● Live = every user can see it (each workspace Owner can still switch it off for their own workspace). ○ Testing = only you see it. New menus start as testing. The same ●/○ switches are beside every module and menu in the sidebar.</p>
+        <div class="filters"><input [ngModel]="liveQ()" (ngModelChange)="liveQ.set($event)" placeholder="Filter — e.g. rate, norms, fuel" />
+          <label class="only"><input type="checkbox" [ngModel]="liveOnlyTesting()" (ngModelChange)="liveOnlyTesting.set($event)" /> only testing</label></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Module / menu</th><th>For users</th><th></th></tr></thead>
+          <tbody>
+            @for (m of liveRows(); track m.key) {
+              <tr class="modrow"><td><strong>{{ m.icon }} {{ m.label }}</strong>@if (m.core) { <span class="muted"> (always on)</span> }</td>
+                <td>@if (!m.core) { <span class="tag" [class.green]="m.live" [class.amber]="!m.live">{{ m.live ? '● Live' : '○ Testing' }}</span> }</td>
+                <td>@if (!m.core) { <button class="btn tiny light" [disabled]="liveBusy()" (click)="setLive('module:' + m.key, !m.live)">{{ m.live ? 'Make testing' : 'Make live' }}</button> }</td></tr>
+              @for (i of m.items; track i.id) {
+                <tr><td style="padding-left:28px">{{ i.label }}@if (i.status !== 'built') { <span class="muted"> (soon)</span> }</td>
+                  <td><span class="tag" [class.green]="i.live" [class.amber]="!i.live">{{ i.live ? '● Live' : '○ Testing' }}</span></td>
+                  <td><button class="btn tiny light" [disabled]="liveBusy()" (click)="setLive(i.id, !i.live)">{{ i.live ? 'Make testing' : 'Make live' }}</button></td></tr>
+              }
+            }
+          </tbody>
+        </table></div>
+        @if (liveMsg()) { <div class="msg info">{{ liveMsg() }}</div> }
+      </div>
       <!-- Task 43: the 3:30 AM daily run -->
       <div class="panel">
         <h2>🌙 Daily check — 3:30 AM Nepal Time</h2>
@@ -376,7 +401,7 @@ import { nptToday } from '../../core/nepal-time';
   `,
   styles: [UI_STYLES, `
     .msg.ok { background: #ecfdf5; color: #065f46; } .msg.err { background: #fef2f2; color: #991b1b; } td.bad { color: #b91c1c; }
-    .tag.green { background: #dcfce7; color: #166534; } .tag.red { background: #fee2e2; color: #991b1b; }
+    .tag.green { background: #dcfce7; color: #166534; } .tag.amber { background: #fef3c7; color: #92400e; } tr.modrow td { background: #f8fafc; } .filters { display: flex; gap: 8px; margin: 8px 0; } .filters input { flex: 1; } .btn.tiny { padding: 2px 8px; font-size: 12px; } .tag.red { background: #fee2e2; color: #991b1b; }
     .stat { background: #f8f9fa; border-radius: 8px; padding: 12px 14px; }
     .stat span { display: block; font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: .03em; }
     .stat strong { font-size: 22px; color: #0a1f3d; }
@@ -599,6 +624,26 @@ export class AdminPage {
     this.readerBusy.set(false);
   }
 
+  // Task 43b: modules and menus live for users
+  access = inject(AccessService);
+  liveQ = signal('');
+  liveOnlyTesting = signal(false);
+  liveBusy = signal(false);
+  liveMsg = signal('');
+  liveRows = computed(() => {
+    this.access.info();
+    const q = this.liveQ().toLowerCase().trim();
+    return MENU.map((m) => ({ key: m.key, icon: m.icon, label: m.label, core: !!m.core, live: this.access.isLive('module:' + m.key),
+      items: m.items.map((i) => ({ id: i.id, label: i.label, status: i.status, live: this.access.isLive(i.id) }))
+        .filter((i) => (!q || (m.label + ' ' + i.label).toLowerCase().includes(q)) && (!this.liveOnlyTesting() || !i.live)) }))
+      .filter((m) => m.items.length || ((!q || m.label.toLowerCase().includes(q)) && (!this.liveOnlyTesting() || !m.live)));
+  });
+  async setLive(id: string, on: boolean) {
+    this.liveBusy.set(true);
+    try { await this.access.setLive({ [id]: on }); this.liveMsg.set(on ? '✅ Live for users now.' : 'Now testing — only you see it.'); }
+    catch (e: any) { this.liveMsg.set('Could not change it: ' + (e?.error?.message ?? e?.message ?? 'error')); }
+    this.liveBusy.set(false);
+  }
   // Task 43: daily 3:30 AM check card
   dailyCheck = signal<any>(null);
   dailyBusy = signal(false);

@@ -66,8 +66,9 @@ export class ErpService {
     if (!d) throw new NotFoundException(`Unknown register "${key}"`);
     await this.need(user, this.modulesForEntity(key), d.title);
     await this.needPage(user, (ids) => MENUS.some((m) => ids.includes(m.id) && m.tabs.some((t) => t.entity === key)), d.title);
-    if (MENUS.some((m) => m.superAdminOnly && m.tabs.some((t) => t.entity === key)) && user.role !== 'SUPER_ADMIN') {
-      throw new ForbiddenException(`${d.title} is only available to the platform Super Admin.`);
+    // Task 43b: open only when one of its menus is live for users (Super Admin always)
+    if (user.role !== 'SUPER_ADMIN' && !(await this.anyLive(MENUS.filter((m) => m.tabs.some((t) => t.entity === key))))) {
+      throw new ForbiddenException(`${d.title} is not open yet — the platform Super Admin is still testing it.`);
     }
     return d;
   }
@@ -76,11 +77,20 @@ export class ErpService {
     await this.need(user, this.modulesForReport(name), 'This report');
     if (await this.limited(user)) throw new ForbiddenException('Reports are not part of your pages. Ask the workspace Owner if you need them.');
     await this.needPage(user, (ids) => MENUS.some((m) => ids.includes(m.id) && m.tabs.some((t) => t.report === name)), 'This report');
+    if (user.role !== 'SUPER_ADMIN' && !(await this.anyLive(MENUS.filter((m) => m.tabs.some((t) => t.report === name))))) {
+      throw new ForbiddenException('This report is not open yet — the platform Super Admin is still testing it.');
+    }
+  }
+  /** Task 43b: a menu is live unless the Super Admin closed it; testing / super-admin-only menus start closed. */
+  private async anyLive(menus: { id: string; superAdminOnly?: boolean; testing?: boolean }[]) {
+    if (!menus.length) return true;
+    for (const m of menus) if (await this.access.isLive(m.id, !(m.superAdminOnly || m.testing))) return true;
+    return false;
   }
   async menu(user: ErpUser, id: string) {
     const m = menuDef(id);
     if (!m) throw new NotFoundException('Unknown menu item');
-    if (m.superAdminOnly && user.role !== 'SUPER_ADMIN') throw new ForbiddenException(`${m.title} is only available to the platform Super Admin.`);
+    if (user.role !== 'SUPER_ADMIN' && !(await this.anyLive([m]))) throw new ForbiddenException(`${m.title} is not open yet — the platform Super Admin is still testing it.`);
     await this.need(user, new Set([moduleOf(id)!]), m.title);
     await this.needPage(user, (ids) => ids.includes(id), m.title);
     // Task 5 follow-up: the sidebar hides a switched-off item, and this closes the same

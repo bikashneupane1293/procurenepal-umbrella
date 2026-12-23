@@ -46,7 +46,7 @@ export interface TenderEstimate {
 export interface EstimateInput {
   /** Task 43: the amount the IFB itself states ("The estimated amount for the works is NRs …") */
   statedNPR?: number | null;
-  /** Task 43: 'SINGLE' + Works → the estimate can't be above SINGLE_ENVELOPE_MAX_NPR */
+  /** Task 43: 'SINGLE' → the estimate can't be above SINGLE_ENVELOPE_MAX_NPR (any category) */
   envelope?: string | null;
   category?: string | null;
   bidSecurityNPR?: number | null;
@@ -57,7 +57,7 @@ export interface EstimateInput {
 }
 
 const M100 = 100_000_000;
-/** Task 43: single-stage single-envelope works are used for estimates up to NRs 2 crore (Bikash, Dec 23:
+/** Task 43: single-stage single-envelope tenders (all categories, Task 43b) are used for estimates up to NRs 2 crore (Bikash, Dec 23:
  *  "Single Envelope Tenders estimated cost above NRs 2 crore … is error"). A worked-back amount above
  *  this for such a tender means an amount was mis-read (usually the bid security ×10), so it is set aside. */
 export const SINGLE_ENVELOPE_MAX_NPR = 20_000_000;
@@ -69,7 +69,8 @@ const pos = (v: unknown): number | null => {
 };
 
 export function estimateFromAmounts(input: EstimateInput): TenderEstimate | null {
-  const singleWorks = /single/i.test(input.envelope ?? '') && (!input.category || /works?/i.test(input.category));
+  // Task 43b: every single-envelope tender (works, goods, services) is estimated at NRs 2 crore or less
+  const singleWorks = /single/i.test(input.envelope ?? '');
   const stated = pos(input.statedNPR);
   if (stated && !(singleWorks && stated > SINGLE_ENVELOPE_MAX_NPR * 1.05)) {
     return {

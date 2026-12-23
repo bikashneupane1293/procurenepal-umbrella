@@ -215,7 +215,9 @@ export class AccessService {
   /** Modules this user may open = active in the workspace AND allowed for the user. */
   async effectiveModules(tenantId: string, userId: string, role: string): Promise<string[]> {
     const tm = await this.tenantModules(tenantId);
-    const active = MODULE_KEYS.filter((k) => tm[k]);
+    // Task 43b: a module the Super Admin has not opened to users is closed to everyone else (core modules stay)
+    const live = role === 'SUPER_ADMIN' ? null : await this.platformLiveFlags();
+    const active = MODULE_KEYS.filter((k) => tm[k] && (!live || live['module:' + k] !== false || MODULES.find((m) => m.key === k)?.core));
     if (ALL_ACCESS_ROLES.includes(role)) return active;
     const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId }, select: { modules: true } });
     const list: string[] = user?.modules ?? [];
@@ -243,6 +245,39 @@ export class AccessService {
     return items.length ? items : null;
   }
 
+  // ------------------------------------------------------- platform "live" switches (Task 43b)
+  // Bikash: "always show module enable/disable options for Super admin to make that menus/submenus/module
+  // active for users". One PlatformSetting `menu-live` = { flags: { "module:<key>": bool, "<menu item id>": bool } }
+  // for the whole platform. Missing = the item's default (live, except menus marked testing / super-admin-only).
+  // Super Admin always sees everything; nobody else sees a switched-off module or menu. Separate from — and
+  // checked before — each workspace Owner's own on/off switches.
+  private liveCache: { at: number; flags: Record<string, boolean> } | null = null;
+  async platformLiveFlags(): Promise<Record<string, boolean>> {
+    if (this.liveCache && Date.now() - this.liveCache.at < 30_000) return this.liveCache.flags;
+    const row: any = await this.prisma.platformSetting.findUnique({ where: { key: 'menu-live' } }).catch(() => null);
+    const flags = (row?.value?.flags ?? {}) as Record<string, boolean>;
+    this.liveCache = { at: Date.now(), flags };
+    return flags;
+  }
+  async isLive(id: string, defaultLive = true): Promise<boolean> {
+    const f = await this.platformLiveFlags();
+    return typeof f[id] === 'boolean' ? f[id] : defaultLive;
+  }
+  async setPlatformLive(role: string, email: string | null, changes: Record<string, boolean>) {
+    if (role !== 'SUPER_ADMIN') throw new ForbiddenException('Only the platform Super Admin can open or close modules and menus for users');
+    const flags = { ...(await this.platformLiveFlags()) };
+    for (const [id, on] of Object.entries(changes ?? {})) {
+      const bare = id.startsWith('module:') ? id.slice(7) : id;
+      if (!ITEM_KEY.test(bare)) throw new BadRequestException(`"${id}" is not a valid module or menu id`);
+      if (typeof on !== 'boolean') throw new BadRequestException(`"${id}" must be true or false`);
+      flags[id] = on;
+    }
+    const value = { flags, updatedAt: new Date().toISOString(), updatedBy: email } as any;
+    await this.prisma.platformSetting.upsert({ where: { key: 'menu-live' }, create: { key: 'menu-live', value }, update: { value } });
+    this.liveCache = { at: Date.now(), flags };
+    return { flags };
+  }
+
   async me(tenantId: string, userId: string, role: string) {
     const { plan, unlockedModules, custom } = await this.planModulesFor(tenantId);
     const planState = await this.planState(tenantId);
@@ -253,6 +288,7 @@ export class AccessService {
       modules: await this.effectiveModules(tenantId, userId, role),
       workspaceModules: await this.tenantModules(tenantId),
       itemFlags: await this.tenantItems(tenantId),
+      liveFlags: await this.platformLiveFlags(),
       userItems: await this.userItems(tenantId, userId, role),
       limitedView: await this.limitedView(tenantId, userId, role),
       registry: MODULES,

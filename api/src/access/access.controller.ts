@@ -22,6 +22,12 @@ export class AccessController {
   }
 
   // Switch a single sidebar item on/off within an active module (Owner)
+  /** Task 43b: Super Admin — open / close modules and menus for every user of the platform. */
+  @Put('access/menu-live')
+  setLive(@CurrentUser() user: any, @Body() body: any) {
+    return this.access.setPlatformLive(user.role, user.email ?? null, body?.flags ?? {});
+  }
+
   @Put('access/workspace-items')
   setItems(@CurrentUser() user: any, @Body() dto: TenantItemsDto) {
     return this.access.setTenantItems(user.tenantId, user.role, dto.items ?? {});

@@ -33,24 +33,36 @@ const OPEN_KEY = 'pn.menu.open';
           }
           @for (m of visible(); track m.key) {
             <div class="group" [class.open]="isOpen(m.key)">
-              <button class="ghead" type="button" (click)="toggle(m.key)" [attr.aria-expanded]="isOpen(m.key)">
-                <span>{{ m.icon }} {{ i18n.modLabel(m.key, m.label) }}</span>
-                <span class="chev">{{ isOpen(m.key) ? '▾' : '▸' }}</span>
-              </button>
+              <div class="grow">
+                <button class="ghead" type="button" (click)="toggle(m.key)" [attr.aria-expanded]="isOpen(m.key)">
+                  <span>{{ m.icon }} {{ i18n.modLabel(m.key, m.label) }}</span>
+                  <span class="chev">{{ isOpen(m.key) ? '▾' : '▸' }}</span>
+                </button>
+                @if (isSuper() && !m.core) {
+                  <button class="live" type="button" [class.on]="access.isLive('module:' + m.key)" (click)="flipLive('module:' + m.key)"
+                    [title]="access.isLive('module:' + m.key) ? 'Live for users — click to close this module to users' : 'Testing — only you see it. Click to make it live for users'">{{ access.isLive('module:' + m.key) ? '●' : '○' }}</button>
+                }
+              </div>
               @if (isOpen(m.key)) {
                 <div class="gitems">
                   @if (m.route && !limited()) {
                     <a class="item sub" [routerLink]="m.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Overview & templates</a>
                   }
                   @for (i of m.items; track i.id) {
-                    @if (i.superAdminOnly && user?.role !== 'SUPER_ADMIN') {
-                      <!-- Super Admin only -->
-                    } @else if (!access.canItem(i.id)) {
-                      <!-- switched off for this workspace -->
-                    } @else if (i.status === 'built') {
-                      <a class="item sub" [routerLink]="i.route" routerLinkActive="active">{{ i.label }}</a>
+                    @if (!access.canItem(i.id)) {
+                      <!-- switched off for this workspace, or not live yet (Super Admin sees everything) -->
                     } @else {
-                      <a class="item sub soon" [routerLink]="['/soon', i.id]" routerLinkActive="active">{{ i.label }} <small>Soon</small></a>
+                      <div class="irow">
+                        @if (i.status === 'built') {
+                          <a class="item sub" [routerLink]="i.route" routerLinkActive="active">{{ i.label }}</a>
+                        } @else {
+                          <a class="item sub soon" [routerLink]="['/soon', i.id]" routerLinkActive="active">{{ i.label }} <small>Soon</small></a>
+                        }
+                        @if (isSuper()) {
+                          <button class="live" type="button" [class.on]="access.isLive(i.id)" (click)="flipLive(i.id)"
+                            [title]="access.isLive(i.id) ? 'Live for users — click to hide it from users' : 'Testing — only you see it. Click to make it live for users'">{{ access.isLive(i.id) ? '●' : '○' }}</button>
+                        }
+                      </div>
                     }
                   }
                 </div>
@@ -82,6 +94,9 @@ const OPEN_KEY = 'pn.menu.open';
   styles: [`
     :host { display: block; min-height: 100vh; background: #f8f9fa; color: #1f2937; }
     .shell { display: flex; min-height: 100vh; }
+    .grow, .irow { display: flex; align-items: center; gap: 4px; } .grow .ghead, .irow .item { flex: 1; min-width: 0; }
+    .live { background: none; border: 1px solid rgba(255,255,255,.25); color: #f59e0b; border-radius: 10px; font-size: 11px; line-height: 1; padding: 3px 6px; cursor: pointer; flex-shrink: 0; }
+    .live.on { color: #34d399; border-color: rgba(52,211,153,.5); }
     .sidebar { width: 270px; background: #0a1f3d; color: #fff; padding: 24px 14px; flex-shrink: 0; overflow-y: auto; max-height: 100vh; position: sticky; top: 0; }
     .brand { display: block; font-size: 22px; font-weight: 800; margin: 0 8px 24px; color: #fff; text-decoration: none; }
     .brand:hover { opacity: .9; }
@@ -163,6 +178,12 @@ export class ShellLayout {
     const lim = this.access.info()?.userItems;
     return MENU.filter((m) => this.access.can(m.key) && (!lim || m.items.some((i) => this.access.canItem(i.id))));
   });
+  // Task 43b: Super Admin's live switches (● live for users, ○ testing — only Super Admin sees it)
+  isSuper = computed(() => this.access.info()?.role === 'SUPER_ADMIN' || this.user?.role === 'SUPER_ADMIN');
+  async flipLive(id: string) {
+    const on = !this.access.isLive(id);
+    try { await this.access.setLive({ [id]: on }); } catch (e: any) { alert('Could not change it: ' + (e?.error?.message ?? e?.message ?? 'error')); }
+  }
   /** limited to some pages (e.g. fuel entry only): no Dashboard / module overviews */
   limited = computed(() => !!this.access.info()?.userItems);
   home = HOME_URL;

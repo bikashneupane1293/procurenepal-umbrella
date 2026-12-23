@@ -29,7 +29,9 @@ export interface EntityDef {
   help?: string;
 }
 export interface TabDef { kind: 'entity' | 'report' | 'csv'; entity?: string; report?: string; title: string; params?: { k: string; label: string; ref?: string; type?: 'date'; req?: boolean }[] }
-export interface MenuDef { id: string; title: string; about: string; tabs: TabDef[]; superAdminOnly?: boolean }
+export interface MenuDef { id: string; title: string; about: string; tabs: TabDef[]; superAdminOnly?: boolean;
+  /** Task 43b: new menu — closed to users until the Super Admin makes it live (PlatformSetting menu-live) */
+  testing?: boolean }
 
 const f = (k: string, label: string, type: FieldType = 'text', o: Partial<FieldDef> = {}): FieldDef => ({ k, label, type, ...o });
 const L = { list: true };
@@ -385,7 +387,7 @@ export const MENUS: MenuDef[] = [
   // under Procurement & Inventory, but is kept with its own contractors rather than a separate menu).
   { id: 'project.petty', title: 'Petty Contractor Management', about: 'Petty contractors, work orders, bills, and materials issued to them from the site warehouse.', tabs: [E('project.petty'), E('project.workorder'), E('project.pettybill'), E('project.petty-issue'), P('petty-materials', 'Issued per contractor')] },
   { id: 'project.site-warehouse', title: 'Site Warehouse Management', about: 'The same warehouses and stock as Procurement & Inventory.', tabs: stockTabs },
-  { id: 'project.rates', title: 'District Rate Books and Rate Analyses', about: 'District rates (labour, materials, equipment, transport) per fiscal year, and the rate analyses made from the norms. Make new analyses on the Rate Analysis page.', tabs: [E('project.ratebook'), E('project.rateanalysis')] },
+  { id: 'project.rates', title: 'District Rate Books and Rate Analyses', about: 'District rates (labour, materials, equipment, transport) per fiscal year, and the rate analyses made from the norms. Make new analyses on the Rate Analysis page.', tabs: [E('project.ratebook'), E('project.rateanalysis')], testing: true },
   { id: 'project.norms', title: 'Norms Ratio Management', about: 'Material and labour norms per work item.', tabs: [E('project.norm')], superAdminOnly: true },
   { id: 'bank.loans', title: 'Loan Management and Amortization', about: 'Loans, repayments and the amortization schedule.', tabs: [E('bank.loan'), P('amortization', 'Amortization schedule', [{ k: 'loan', label: 'Loan', ref: 'bank.loan', req: true }])] },
   { id: 'bank.lc', title: 'LC Management — at Sight, Discounted, Usance', about: 'Letters of credit with margin, expiry and payment due dates.', tabs: [E('bank.lc')] },

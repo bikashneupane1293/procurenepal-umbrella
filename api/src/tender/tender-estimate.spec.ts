@@ -79,8 +79,9 @@ describe('stated estimate and single-envelope limit (Task 43)', () => {
     expect(e.note).toMatch(/2 crore/);
   });
 
-  it('keeps large amounts for two-envelope tenders and for goods', () => {
+  it('keeps large amounts for two-envelope tenders, and caps single-envelope goods too (Task 43b)', () => {
     expect(estimateFromAmounts({ bidSecurityNPR: 2_700_000, envelope: 'TWO_ENVELOPE', category: 'Works' })!.amountExclVatNPR).toBe(108_000_000);
-    expect(estimateFromAmounts({ bidSecurityNPR: 1_700_000, envelope: 'SINGLE', category: 'Goods' })!.amountExclVatNPR).toBe(68_000_000);
+    expect(estimateFromAmounts({ bidSecurityNPR: 1_700_000, envelope: 'SINGLE', category: 'Goods' })).toBeNull();
+    expect(estimateFromAmounts({ bidSecurityNPR: 300_000, envelope: 'SINGLE', category: 'Goods' })!.amountExclVatNPR).toBe(12_000_000);
   });
 });

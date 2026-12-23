@@ -11,6 +11,8 @@ export interface AccessInfo {
   modules: string[];
   workspaceModules: Record<string, boolean>;
   itemFlags?: Record<string, boolean>;
+  /** Task 43b: platform-wide live switches set by the Super Admin ('module:<key>' and menu ids) */
+  liveFlags?: Record<string, boolean>;
   /** Only these pages for this person (e.g. ['fleet.fuel'] = fuel entry only); null = no page limit */
   userItems?: string[] | null;
   /** Task 16 — few-pages staff: no reports, rates or amounts (Site Engineers and BOQ users excepted) */
@@ -68,15 +70,40 @@ export class AccessService {
   can(moduleKey: string): boolean {
     const i = this.info();
     if (!i) return true;
+    if (!this.isSuper() && i.liveFlags?.['module:' + moduleKey] === false && !MENU.find((m) => m.key === moduleKey)?.core) return false;
     return i.modules.includes(moduleKey);
   }
 
-  /** A single sidebar item switched off for the workspace (default: on). */
+  /** A single sidebar item switched off for the workspace (default: on), or not yet live on the platform. */
   canItem(itemId: string): boolean {
     const id = itemById(itemId)?.sameAccessAs ?? itemId; // e.g. phone fuel entry = Daily Fuel Log
     const i = this.info();
+    if (!this.isSuper() && (!this.isLive(itemId) || !this.isLive(id))) return false;
     if (i?.userItems && !i.userItems.includes(id)) return false;
     return i?.itemFlags?.[id] !== false;
+  }
+
+  // ---------- Task 43b: platform "live" switches (Super Admin) ----------
+  isSuper() { return (this.info()?.role ?? '') === 'SUPER_ADMIN'; }
+  /** live for users? (missing = the menu's default: live, except testing / super-admin-only menus) */
+  isLive(id: string): boolean {
+    const f = this.info()?.liveFlags ?? {};
+    if (typeof f[id] === 'boolean') return f[id];
+    if (id.startsWith('module:')) return true;
+    const it = itemById(id);
+    return !(it?.testing || it?.superAdminOnly);
+  }
+  async setLive(changes: Record<string, boolean>) {
+    // pages that share their data go live together (Rate Analysis ↔ District Rate Books, phone fuel entry ↔ fuel log)
+    for (const [id, on] of Object.entries({ ...changes })) {
+      const it = itemById(id);
+      if (it?.sameAccessAs) changes[it.sameAccessAs] = on;
+      for (const o of ALL_ITEMS) if (o.sameAccessAs === id) changes[o.id] = on;
+    }
+    const r = await firstValueFrom(this.http.put<{ flags: Record<string, boolean> }>(`${API_URL}/access/menu-live`, { flags: changes }));
+    const i = this.info();
+    if (i) { const next = { ...i, liveFlags: r.flags }; this.info.set(next); this.remember(next); }
+    return r.flags;
   }
 
   /** For a person limited to some pages: the routes they may open (else null). */
